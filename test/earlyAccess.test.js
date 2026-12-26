@@ -44,20 +44,35 @@ test('Early Access hanya menerima akun dari undangan admin dan tidak membatasi j
   for (let i = 0; i < invites.length; i += 1) {
     const email = `tester${i + 1}@example.test`;
     const registered = await app.request('/api/early-access/register', post({
-      invite: invites[i].token, email, password: 'kata-sandi-kuat-123',
+      invite: invites[i].token, email, password: 'Tester123!',
     }));
     assert.equal(registered.status, 201);
     assert.equal((await registered.json()).data.email, email);
     const repeated = await app.request('/api/early-access/register', post({
-      invite: invites[i].token, email: `other${i + 1}@example.test`, password: 'kata-sandi-kuat-123',
+      invite: invites[i].token, email: `other${i + 1}@example.test`, password: 'Tester123!',
     }));
     assert.equal(repeated.status, 400);
   }
 
   assert.deepEqual((await (await app.request('/api/early-access/status')).json()).data.accounts, 4);
   assert.equal((await app.request('/api/early-access/register', post({
-    email: 'random@example.test', password: 'kata-sandi-kuat-123',
+    email: 'random@example.test', password: 'Tester123!',
   }))).status, 400);
+});
+
+test('password tester memerlukan 8 karakter, huruf kapital, angka, dan simbol', async () => {
+  const as = await adminSession();
+  const invite = (await as('/early-access/invites', post({ label: 'Uji password' }))).data.token;
+  for (const password of ['Ab1!cde', 'abcdefg1!', 'Abcdefghi!', 'Abcdefghi1']) {
+    const result = await app.request('/api/early-access/register', post({
+      invite, email: 'password@example.test', password,
+    }));
+    assert.equal(result.status, 400, password);
+  }
+  const accepted = await app.request('/api/early-access/register', post({
+    invite, email: 'password@example.test', password: 'Ab1!cdef',
+  }));
+  assert.equal(accepted.status, 201);
 });
 
 test('login tester membuka API toko, dan admin dapat langsung mencabut sesi tester', async () => {
@@ -65,7 +80,7 @@ test('login tester membuka API toko, dan admin dapat langsung mencabut sesi test
   const invite = await as('/early-access/invites', post({ label: 'Tester akses' }));
   const token = invite.data.token;
   await app.request('/api/early-access/register', post({
-    invite: token, email: 'tester@example.test', password: 'kata-sandi-kuat-123',
+    invite: token, email: 'tester@example.test', password: 'Tester123!',
   }));
 
   assert.equal((await app.request('/api/products')).status, 401);
@@ -73,7 +88,7 @@ test('login tester membuka API toko, dan admin dapat langsung mencabut sesi test
   assert.equal((await app.request('/api/orders/prepaid', post({}))).status, 401);
 
   const login = await app.request('/api/early-access/login', post({
-    email: 'TESTER@example.test', password: 'kata-sandi-kuat-123',
+    email: 'TESTER@example.test', password: 'Tester123!',
   }));
   assert.equal(login.status, 200, await login.clone().text());
   const cookie = login.headers.getSetCookie()[0].split(';')[0];
@@ -94,7 +109,7 @@ test('admin dapat mencabut undangan dan undangan yang dicabut tidak dapat didaft
   const invite = await as('/early-access/invites', post({ label: 'Cabut undangan' }));
   assert.equal((await as(`/early-access/invites/${invite.data.id}`, { method: 'DELETE' })).status, 200);
   const result = await app.request('/api/early-access/register', post({
-    invite: invite.data.token, email: 'tester@example.test', password: 'kata-sandi-kuat-123',
+    invite: invite.data.token, email: 'tester@example.test', password: 'Tester123!',
   }));
   assert.equal(result.status, 400);
 });

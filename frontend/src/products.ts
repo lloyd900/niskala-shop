@@ -4,6 +4,7 @@ import { getProducts, type ApiProduct } from './api'
 
 // Batas halaman GET /api/products. Lihat listActiveProducts di src/services/productService.js.
 const LIMIT=250
+const PAGE_CONCURRENCY=4
 
 const rules:[RegExp,Category][]=[
   [/^aplikasi premium$/i,'premium'],
@@ -103,16 +104,31 @@ export function createShop(rows:ApiProduct[]):Shop{
   return {products,groups:[...groups,...moreGroups].filter(g=>products.some(p=>p.group===g.id))}
 }
 
-async function loadType(type:'prepaid'){
+async function loadType(type:'prepaid',progress?:(rows:ApiProduct[])=>void){
   const rows:ApiProduct[]=[]
-  for(let offset=0;;offset+=LIMIT){
-    const page=await getProducts({type,offset})
-    rows.push(...page)
-    if(page.length<LIMIT)return rows
+  let page=await getProducts({type,offset:0})
+  rows.push(...page)
+  progress?.(rows)
+  let offset=LIMIT
+  while(page.length===LIMIT){
+    const pages=await Promise.all(Array.from({length:PAGE_CONCURRENCY},(_,index)=>
+      getProducts({type,offset:offset+index*LIMIT})
+    ))
+    for(const next of pages){
+      rows.push(...next)
+      page=next
+      if(page.length<LIMIT){
+        progress?.(rows)
+        return rows
+      }
+    }
+    progress?.(rows)
+    offset+=PAGE_CONCURRENCY*LIMIT
   }
+  return rows
 }
-export async function loadShop():Promise<Shop>{
-  return createShop(await loadType('prepaid'))
+export async function loadShop(progress?:(shop:Shop)=>void):Promise<Shop>{
+  return createShop(await loadType('prepaid',rows=>progress?.(createShop(rows))))
 }
 /** Harga dan ketersediaan terbaru untuk satu merek. Kosong berarti sudah tidak dijual. */
 export async function loadSkus(p:Product):Promise<Sku[]>{

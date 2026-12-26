@@ -27,10 +27,12 @@ export function EarlyAccess({invite,onLogin}:{invite?:string,onLogin:(user:Early
         <input type="email" required autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/>
       </label>
       <label>Kata sandi
-        <input type="password" required minLength={12} maxLength={128}
+        <input type="password" required minLength={registering?8:undefined} maxLength={128}
+          pattern={registering?'(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,128}':undefined}
+          title={registering?'Minimal 8 karakter, dengan huruf kapital, angka, dan simbol.':undefined}
           autoComplete={registering?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
       </label>
-      {registering&&<small>Gunakan minimal 12 karakter. Simpan kata sandi dengan aman.</small>}
+      {registering&&<small>Gunakan minimal 8 karakter, dengan huruf kapital, angka, dan simbol.</small>}
       {task.error&&<p className="notice alert" role="alert">{task.error}</p>}
       <button className="btn w-full mt-5" disabled={task.busy}>
         {task.busy?<LoaderCircle size={17} className="spin"/>:<KeyRound size={17}/>}

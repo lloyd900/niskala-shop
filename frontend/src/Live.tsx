@@ -22,6 +22,7 @@ export function Live(){
   const {route,page,id}=useRoute()
   const [shop,setShop]=useState<Shop|null>(null)
   const [error,setError]=useState('')
+  const [loadingShop,setLoadingShop]=useState(false)
   const [testing,setTesting]=useState(false)
   const [adminOnly,setAdminOnly]=useState(false)
   const [accessState,setAccessState]=useState<'loading'|'ready'|'error'>('loading')
@@ -39,7 +40,8 @@ export function Live(){
   function load(){
     setShop(null)
     setError('')
-    loadShop().then(setShop).catch(e=>setError(e.message))
+    setLoadingShop(true)
+    loadShop(setShop).then(setShop).catch(e=>setError(e.message)).finally(()=>setLoadingShop(false))
   }
   useEffect(()=>{
     let active=true
@@ -70,7 +72,7 @@ export function Live(){
   },[accessState,earlyAccessEnabled,tester])
 
   function content(){
-    if(page==='admin')return <LiveAdmin changed={()=>{if(!earlyAccessEnabled||tester){loadContact();loadShop().then(setShop).catch(()=>{})}}}/>
+    if(page==='admin')return <LiveAdmin changed={()=>{if(!earlyAccessEnabled||tester){loadContact();load()}}}/>
     if(accessState==='loading')return <div className="narrow box" role="status">Memeriksa akses Early Access…</div>
     if(accessState==='error')return <div className="narrow box"><h2>Akses belum bisa dimuat</h2><p>{accessError}</p></div>
     if(earlyAccessEnabled&&!tester){
@@ -99,7 +101,7 @@ export function Live(){
       <p>Akun reseller dan saldo belum dibuka. Kamu tetap bisa membeli sebagai tamu dan membayar dengan QRIS.</p>
       <a className="btn mt-5" href="#beranda">Lihat produk</a></div>
     // Halaman di bawah ini membutuhkan katalog
-    if(error)return <div className="narrow box empty"><Info size={36}/><h2>Katalog belum bisa dimuat</h2><p>{error}</p>
+    if(error&&!shop)return <div className="narrow box empty"><Info size={36}/><h2>Katalog belum bisa dimuat</h2><p>{error}</p>
       <button className="btn" onClick={load}><RefreshCw size={17}/>Coba lagi</button></div>
     if(!shop)return <div className="narrow box" role="status">Memuat produk…</div>
     if(!shop.products.length)return <div className="narrow box empty"><PackageOpen size={36}/><h2>Belum ada produk</h2>
@@ -122,6 +124,8 @@ export function Live(){
   return <Support.Provider value={support}><Shell route={route} links={links} active={page==='invoice'?'transaksi':home?'beranda':page} back={!home} tag={earlyAccessEnabled?'Early Access':testing?'Mode uji':undefined}
     account={earlyAccessEnabled?(tester?<button className="soft" onClick={()=>logout().catch(error=>console.error('Keluar Early Access gagal.',error))}>Keluar</button>:<a className="btn" href="#early-access">Masuk</a>):undefined}
     note={testing?'Mode uji · Pembayaran dan pengiriman hanya tes, tanpa uang nyata.':'Pembayaran QRIS diproses oleh MeldaPay.'} footer={footer} groups={shop?.groups} chatUrl={testing||adminOnly?null:chatUrl}>
+    {shop&&loadingShop&&<p className="narrow box" role="status">Produk awal sudah tampil; sedang memuat katalog lainnya…</p>}
+    {shop&&error&&<div className="narrow box" role="alert"><h2>Katalog belum selesai dimuat</h2><p>{error}</p><button className="btn" onClick={load}><RefreshCw size={17}/>Coba lagi</button></div>}
     {content()}
   </Shell></Support.Provider>
 }

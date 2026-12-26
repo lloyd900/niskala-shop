@@ -30,8 +30,9 @@ function normalizedEmail(value) {
 }
 
 async function passwordHash(password) {
-  if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
-    throw new PublicError('Kata sandi harus 12 sampai 128 karakter');
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128 ||
+      !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9\s]/.test(password)) {
+    throw new PublicError('Kata sandi harus minimal 8 karakter dan mengandung huruf kapital, angka, dan simbol');
   }
   const salt = randomBytes(16);
   const hash = await scrypt(password, salt, 64);

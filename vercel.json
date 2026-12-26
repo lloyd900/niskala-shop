@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "hono",
+  "installCommand": "npm ci && npm ci --prefix frontend",
+  "buildCommand": "npm --prefix frontend run build",
+  "functions": {
+    "src/app.js": {
+      "includeFiles": "public/desain/index.html"
+    }
+  }
+}

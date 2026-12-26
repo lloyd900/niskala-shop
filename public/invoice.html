@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cek Status &amp; Struk — PPOB Starter</title>
+  <link rel="stylesheet" href="/styles/main.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">PPOB Starter</a>
+      <nav class="nav-links">
+        <a href="/">Katalog</a>
+        <a href="/invoice.html">Cek Invoice</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container narrow">
+    <section class="card">
+      <h1>Cek Status Transaksi &amp; Struk</h1>
+      <form id="lookupForm" class="inline-form">
+        <input id="refInput" type="text" placeholder="Masukkan nomor invoice (contoh: PRE-...)" required />
+        <button class="btn-primary" type="submit">Cek Status</button>
+      </form>
+    </section>
+
+    <section id="receiptCard" class="card receipt hidden">
+      <div class="receipt-head">
+        <div>
+          <span class="muted">Nomor Invoice</span>
+          <h2 id="rRefId">-</h2>
+        </div>
+        <span id="rStatus" class="badge">-</span>
+      </div>
+
+      <dl class="receipt-grid">
+        <div><dt>Produk</dt><dd id="rProduct">-</dd></div>
+        <div><dt>Nomor Tujuan</dt><dd id="rCustomerNo">-</dd></div>
+        <div><dt>Nama Pelanggan</dt><dd id="rCustomerName">-</dd></div>
+        <div><dt>Total Bayar</dt><dd id="rSellPrice">-</dd></div>
+        <div><dt>Pesan Provider</dt><dd id="rMessage">-</dd></div>
+      </dl>
+
+      <form id="payForm" class="pay-box no-print hidden">
+        <h3>Bayar dengan QRIS</h3>
+        <label for="payName">Nama</label>
+        <input id="payName" type="text" autocomplete="name" maxlength="120" required />
+        <label for="payContact">Email atau nomor HP</label>
+        <input id="payContact" type="text" autocomplete="email" maxlength="254" required />
+        <p class="muted">Nama dan kontak diteruskan ke Fintar untuk memproses pembayaran.</p>
+        <button id="payBtn" class="btn-primary" type="submit">Bayar</button>
+        <p id="payError" class="error-msg hidden" role="alert"></p>
+      </form>
+
+      <div id="payOpen" class="pay-box no-print hidden">
+        <h3>Menunggu pembayaran</h3>
+        <p class="muted">Bayar sebelum <strong id="payUntil"></strong>. Halaman ini diperbarui otomatis setelah pembayaran diterima.</p>
+        <a id="payLink" class="btn-primary">Lanjutkan Pembayaran</a>
+      </div>
+
+      <div class="sn-box">
+        <span class="muted">Serial Number (SN) / Token</span>
+        <code id="rSn">Menunggu SN dari provider...</code>
+      </div>
+
+      <div class="actions no-print">
+        <button id="copySnBtn" class="btn-secondary" type="button">Salin SN</button>
+        <button id="printBtn" class="btn-primary" type="button">Cetak / Simpan PDF</button>
+      </div>
+    </section>
+
+    <p id="lookupError" class="error-msg hidden"></p>
+  </main>
+
+  <script type="module" src="/scripts/invoice.js"></script>
+</body>
+</html>

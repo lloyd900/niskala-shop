@@ -1,0 +1,42 @@
+import { useState, type FormEvent } from 'react'
+import { KeyRound, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { earlyAccess, type EarlyAccessUser } from './api'
+import { useTask } from './PayForm'
+
+export function EarlyAccess({invite,onLogin}:{invite?:string,onLogin:(user:EarlyAccessUser)=>void}){
+  const [email,setEmail]=useState('')
+  const [password,setPassword]=useState('')
+  const task=useTask()
+  const registering=Boolean(invite)
+  function submit(event:FormEvent){
+    event.preventDefault()
+    task.run(async()=>{
+      if(registering)await earlyAccess.register(invite!,email,password)
+      onLogin(await earlyAccess.login(email,password))
+    })
+  }
+  return <div className="narrow box pay early-access">
+    <ShieldCheck className="lime mb-3" size={34}/>
+    <p className="tag">Early Access</p>
+    <h2>{registering?'Buat akun tester':'Masuk ke Early Access'}</h2>
+    <p>{registering
+      ?'Undangan ini hanya bisa digunakan satu kali. Buat kata sandi pribadi untuk akun tester.'
+      :'Akses terbatas untuk tester yang menerima undangan dari admin.'}</p>
+    <form onSubmit={submit}>
+      <label>Email tester
+        <input type="email" required autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/>
+      </label>
+      <label>Kata sandi
+        <input type="password" required minLength={12} maxLength={128}
+          autoComplete={registering?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
+      </label>
+      {registering&&<small>Gunakan minimal 12 karakter. Simpan kata sandi dengan aman.</small>}
+      {task.error&&<p className="notice alert" role="alert">{task.error}</p>}
+      <button className="btn w-full mt-5" disabled={task.busy}>
+        {task.busy?<LoaderCircle size={17} className="spin"/>:<KeyRound size={17}/>}
+        {registering?'Aktifkan akun':'Masuk'}
+      </button>
+    </form>
+    {registering&&<p className="mt-4">Sudah punya akun? <a className="lime" href="#early-access">Masuk</a></p>}
+  </div>
+}

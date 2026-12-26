@@ -1,0 +1,24 @@
+{
+  "name": "niskala-shop",
+  "version": "1.0.0",
+  "description": "Modular PPOB web starter kit with VIPayment, PremiumKita and MeldaPay integrations",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "setup": "node database/setup.js",
+    "sandbox": "node src/sandbox/server.js",
+    "test:sandbox": "node --test test/sandbox.test.js",
+    "test:orders": "node --test test/orders.test.js test/recovery.test.js test/payments.test.js test/premium.test.js test/admin.test.js test/issues.test.js test/refunds.test.js test/security.test.js",
+    "test:vipayment": "node --test test/vipayment.test.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "dotenv": "^16.4.7",
+    "hono": "^4.6.16",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

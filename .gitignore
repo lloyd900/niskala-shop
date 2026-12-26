@@ -1,0 +1,11 @@
+node_modules/
+.env*
+!.env.example
+.vercel/
+*.log
+.sandbox-data/
+*.dump
+frontend/.checks/
+frontend/dist/
+coverage/
+.DS_Store

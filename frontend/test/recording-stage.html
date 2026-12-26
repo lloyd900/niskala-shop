@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><title>Niskala Shop · Layar perekaman otomatis</title>
+<style>
+@font-face{font-family:Outfit;src:url('../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2')}
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;background:radial-gradient(ellipse 72% 100% at 0 110%,#203913,transparent),radial-gradient(ellipse 60% 90% at 100% 0,#0c413b,transparent),#0e1213;color:white;font:28px Outfit;overflow:hidden;--green:#a1f338}
+aside{position:absolute;left:58px;top:68px;width:452px;bottom:65px}
+.logo{display:flex;gap:17px;align-items:center;font-size:40px;letter-spacing:-1.4px;font-weight:750}
+img{background:var(--green);border-radius:15px;padding:4px}
+em{color:var(--green);font-style:normal}
+#chapter{font-size:22px;letter-spacing:3px;color:var(--green);font-weight:650}
+#scene{position:absolute;top:225px;left:0;width:100%}
+h1{font-size:58px;line-height:1.09;letter-spacing:-1.6px;font-weight:620;margin:25px 0;text-wrap:balance}
+p{color:#d0d8d5;font-size:29px;line-height:1.45;margin:0}
+#track{display:flex;gap:7px;margin-bottom:30px}
+i{height:6px;border-radius:3px;flex:1;background:#414947}
+i.on{background:var(--green)}
+footer{position:absolute;bottom:0;left:0;width:100%;font-size:23px;line-height:1.55;color:#d8e0d8;border-top:1px solid #ffffff30;padding-top:22px}
+footer b{color:var(--green);font-weight:550}
+iframe{position:absolute;left:556px;top:44px;width:1320px;height:992px;border:0;box-shadow:0 0 0 2px #ffffff32,0 30px 90px #0005;border-radius:22px}
+#mouse{position:absolute;top:0;left:0;pointer-events:none;width:58px;height:58px;border-radius:50%;margin:-29px;transform:translate(1720px,440px);background:#a4f43429;border:2px solid #a4f434de;transition:transform .66s cubic-bezier(.35,0,.15,1),opacity .25s;opacity:0}
+svg{position:absolute;left:24px;top:24px;filter:drop-shadow(0px 2px 3px #0009)}
+</style>
+<aside>
+<div class="logo"><img width="59" height="59" src="../src/art/niskala-simpul-112.webp"><span>Niskala <em>Shop</em></span></div>
+<div id="scene"><div id="track"></div><div id="chapter"></div><h1></h1><p></p></div>
+<footer><b>Simulasi lokal</b><br>Tanpa koneksi ke MeldaPay.<br>Tidak ada uang yang berpindah.</footer>
+</aside>
+<iframe title="Niskala Shop" name="toko" src="../../public/desain/index.html"></iframe>
+<div id="mouse"><svg width="36" height="42" viewBox="0 0 32 38"><path d="M3 2L4 31L12 24L18 36L24 33L18 21L29 21Z" fill="white" stroke="#101610" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+</html>

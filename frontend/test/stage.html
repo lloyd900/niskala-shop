@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Niskala Shop · Demo transaksi</title>
+  <style>
+    @font-face{font-family:Outfit;src:url('../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2');font-display:swap}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 95% 0,#103934,transparent 55%),#101412;color:#fff;font:16px/1.5 Outfit,system-ui,sans-serif;min-height:100vh}
+    main{width:min(94%,1100px);margin:auto;padding:clamp(16px,3vh,34px) 0 40px}
+    header,nav,.brand{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+    header{justify-content:space-between}
+    .brand{font-size:23px;font-weight:750;letter-spacing:-.8px;gap:8px}
+    img{width:37px;background:#a1f338;border-radius:10px;padding:3px}
+    b,a{color:#a1f338}
+    h1{font-size:clamp(22px,3vw,33px);line-height:1.15;margin:24px 0 6px}
+    p{margin:0 0 16px;color:#c8d2cb}
+    video{display:block;width:100%;max-height:65vh;aspect-ratio:16/9;background:#060806;border-radius:14px;object-fit:contain;border:1px solid #394737}
+    nav{margin:18px 0}
+    button{font:inherit;font-weight:550;cursor:pointer;background:#26352f;color:white;border-radius:9px;padding:11px 16px;border:0}
+    button:first-child{background:#a1f338;color:#142006}
+    nav a{margin-left:auto}
+    :focus-visible{outline:3px solid #bcff6a;outline-offset:4px}
+    #message{color:#ffe398}
+    @media(max-width:600px){nav a{margin:0}button{width:100%}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><img alt="" src="../src/art/niskala-simpul-112.webp"><span>Niskala <b>Shop</b></span></div>
+      <a href="../../public/desain/index.html">Coba toko interaktif →</a>
+    </header>
+    <h1>Demo alur transaksi</h1>
+    <p>Simulasi lokal dengan panduan teks. Tanpa koneksi ke MeldaPay dan tidak ada uang yang berpindah.</p>
+    <video controls playsinline preload="metadata" aria-label="Video pembelian pulsa dan transaksi reseller" src="../../../alur%20transaksi.mp4"></video>
+    <nav aria-label="Bagian video">
+      <button type="button" data-time="0">▶ Pembelian pulsa</button>
+      <button type="button" data-time="32">▶ Deposit dan saldo reseller</button>
+      <a href="../../../alur%20transaksi.mp4">Buka file MP4</a>
+    </nav>
+    <p role="status" id="message"></p>
+  </main>
+  <script>
+    const player=document.querySelector('video')
+    const message=document.querySelector('#message')
+    function fallback(){
+      message.textContent='Buka alur transaksi.mp4 di folder utama workspace dengan pemutar video Windows.'
+    }
+    player.addEventListener('error',fallback)
+    if(player.error)fallback()
+    for(const button of document.querySelectorAll('button[data-time]')){
+      button.addEventListener('click',async()=>{
+        try{
+          player.currentTime=Number(button.dataset.time)
+          await player.play()
+          message.textContent=''
+        }catch{fallback()}
+      })
+    }
+  </script>
+</body>
+</html>

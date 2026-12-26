@@ -1,0 +1,34 @@
+{
+  "name": "ppob-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "build:vercel": "tsc --noEmit && vite build --mode presentation",
+    "snapshot:catalog": "node scripts/snapshot-catalog.mjs",
+    "preview:vercel": "vite preview --mode presentation --host 127.0.0.1 --port 4173 --strictPort",
+    "test:ui": "node test/ui.mjs",
+    "test:live": "node --test test/live.mjs",
+    "video:latihan": "node test/latihan.mjs",
+    "video:meldapay": "node test/meldapay.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/outfit": "^5.2.5",
+    "lucide-react": "^0.546.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "uqr": "0.1.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.10",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "playwright-core": "^1.56.0",
+    "tailwindcss": "^4.1.10",
+    "typescript": "~5.9.2",
+    "vite": "^7.1.0",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

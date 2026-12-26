@@ -20,7 +20,7 @@ const letters=words.flatMap((word,w)=>[...word].map(char=>({char,accent:w>0})))
 
 function at(i:number){return {'--i':i} as CSSProperties}
 
-/** Logo bergerak di halaman Tentang Kami. simpul tergambar, lalu menjadi deretan ikon di atas nama toko. Diam bila tidak terlihat. */
+/** Logo bergerak saat terlihat: simpul tergambar, lalu menjadi ikon dan nama toko. */
 export function LogoMotion(){
   const box=useRef<HTMLAnchorElement>(null)
   const [play,setPlay]=useState(false)

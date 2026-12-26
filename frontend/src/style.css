@@ -131,6 +131,8 @@ footer{margin:82px calc(-1 * var(--gutter)) 0;padding:54px var(--gutter) 34px;ba
 .footer-brand{gap:18px 42px;margin-top:38px;padding-top:30px;border-top:1px solid var(--line)}
 .footer-brand .logo{color:var(--ink);font-size:21px}
 .footer-brand .logo img{width:32px;height:32px}
+.footer-brand .motion{width:189px;height:87px;flex:0 0 189px}
+.footer-brand .stage{margin:0;transform:scale(.75);transform-origin:top left}
 .store-services{gap:10px}
 .store-services span{border-radius:6px;border:1px solid var(--line);background:var(--surface);padding:5px 10px;gap:6px;font-size:13px;color:var(--ink);font-weight:550}
 .store-services svg{width:16px;height:16px;color:var(--green)}
@@ -150,7 +152,7 @@ footer{margin:82px calc(-1 * var(--gutter)) 0;padding:54px var(--gutter) 34px;ba
   .footer-brand{margin-top:28px;padding-top:22px}
   .footer-fine{font-size:13px}
 }
-/* Logo bergerak di halaman Tentang Kami. Gaya dasar adalah keadaan akhirnya, jadi logo tetap utuh saat animasi dimatikan. */
+/* Gaya dasar adalah keadaan akhir, jadi logo tetap utuh saat animasi dimatikan. */
 .motion{display:block;width:min(100%,420px);overflow:hidden}
 .stage{display:block;position:relative;width:252px;height:116px;margin-inline:auto}
 .stage>*{position:absolute}

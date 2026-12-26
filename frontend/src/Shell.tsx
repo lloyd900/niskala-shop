@@ -114,7 +114,7 @@ function StoreFooter({info,groups,note,extra}:{info:FooterData,groups:Group[],no
         </section>
       </div>
       <div className="footer-brand">
-        <Logo/>
+        <LogoMotion/>
         <div className="store-services"><span><QrCode/>QRIS</span><span><PackageCheck/>Produk Digital</span></div>
       </div>
       <div className="footer-fine"><span>© {new Date().getFullYear()} {brand}. Hak cipta dilindungi.</span><span>{note}</span></div>

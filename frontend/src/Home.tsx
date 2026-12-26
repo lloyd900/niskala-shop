@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronRight, ChevronLeft, Gamepad2, Rocket, ChevronDown, Search, Zap, ReceiptText, Headset, ShieldCheck, TicketPercent, Smartphone } from 'lucide-react'
 import { Art, brand, Cover, type Product, type Shop } from './catalog'
-import { logoOf } from './logos'
 import { live } from './api'
 
 const slides = [
@@ -37,22 +36,14 @@ function Hero({member,shop}:{member:boolean,shop:Shop}){
   </section>
 }
 
-// Setiap merek cukup sekali di beranda. Seluruh varian tetap tersedia lewat kategori dan pencarian.
-function featured(items:Product[]){
-  const seen=new Set<string>()
-  return items.filter(p=>{
-    const {key}=logoOf(p.brand??p.name)
-    if(seen.has(key))return false
-    seen.add(key)
-    return true
-  }).slice(0,6)
-}
-
 export function Cards({items}:{items:Product[]}){
   return <div className="products">{items.map(p=>
     <a className="product" key={p.id} href={'#beli/'+p.id}>
       <div className="poster"><Cover product={p}/></div>
       <div className="product-label">{p.name}</div>
+      {p.skus?.length&&p.skus.every(s=>!s.available)
+        ?<small className="product-state">Stok habis / tidak tersedia</small>
+        :p.skus?.some(s=>!s.available)&&<small className="product-state">Sebagian opsi habis</small>}
     </a>
   )}</div>
 }
@@ -94,7 +85,7 @@ export function Home({filter,member,shop}:{filter:string,member:boolean,shop:Sho
           <h2>{g.name}</h2><a className="more" href={'#'+g.id}>Lihat semua <ArrowRight size={16}/></a>
         </div>
         <p>{g.desc}</p>
-        <Cards items={featured(products.filter(p=>p.group===g.id))}/>
+        <Cards items={products.filter(p=>p.group===g.id)}/>
       </section>)}
       {!!pln.length&&<a href={pln.length===1?'#beli/'+pln[0].id:'#pln'} className="lightning between"><Zap size={35} fill="currentColor"/><div className="grow"><h2>Token PLN</h2><p>Isi listrik prabayar dengan nomor meter atau ID pelanggan.</p></div><ArrowRight/></a>}
       <section className="benefits">

@@ -1,7 +1,7 @@
 // Dashboard admin: login, kontak toko, margin, dan tampil/sembunyi produk.
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { app, env, premium, premiumkita, query, visitor } from './support/shop.js';
+import { app, env, premium, premiumkita, query, supplier, visitor } from './support/shop.js';
 
 const TOKEN = env.adminApiToken;
 const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
@@ -23,12 +23,13 @@ const shop = async () => (await (await app.request('/api/shop')).json()).data;
 beforeEach(async () => {
   env.adminApiToken = TOKEN;
   await query(`DELETE FROM products WHERE supplier = 'premiumkita'`);
-  await query('UPDATE products SET shop_active = TRUE');
+  await query('UPDATE products SET shop_active = TRUE, buyer_product_status = TRUE, seller_product_status = TRUE');
 });
 
 test('semua data admin tertutup tanpa login yang sah', async () => {
   const paths = [['/dashboard'], ['/products'], ['/products', post({ sku: 'tsel20', shop_active: false })],
-    ['/chat', post({link:'', enabled:false})], ['/footer', post({})], ['/whatsapp', post({ whatsapp: '081234567890' })], ['/premium/markup', post({ markup_price: 1 })], ['/premium/sync', post({})]];
+    ['/chat', post({link:'', enabled:false})], ['/footer', post({})], ['/whatsapp', post({ whatsapp: '081234567890' })],
+    ['/premium/markup', post({ markup_price: 1 })], ['/premium/sync', post({})], ['/vipayment/sync', post({})]];
   const { cookie } = await login();
   const [expires, signature] = cookie.split('=')[1].split('.');
   const old = Math.floor(Date.now() / 1000) - 1;
@@ -104,6 +105,41 @@ test('margin premium berlaku untuk semua paket dan paket baru, margin satu paket
     assert.equal((await as('/premium/markup', { markup_price })).status, 400, String(markup_price));
   }
   assert.equal((await as('/products', { sku: 'tidak-ada', markup_price: 1 })).status, 400);
+});
+
+test('sinkron VIPayment dari dashboard dan tampilkan produk yang tidak tersedia tanpa bisa dibeli', async () => {
+  const as = await login();
+  supplier.catalog = {
+    prepaid: [
+      { code: 'tsel20', name: 'Telkomsel 20.000', category: 'Pulsa', brand: 'TELKOMSEL', price: { basic: 20000 }, status: 'available' },
+      { code: 'tsel-habis', name: 'Telkomsel 10.000', category: 'Pulsa', brand: 'TELKOMSEL', price: { basic: 10000 }, status: 'empty' },
+    ],
+    game: [],
+  };
+  const result = await as('/vipayment/sync', {});
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.data, { synced: 2, hidden: 1, prepaidCount: 2, gameCount: 0 });
+
+  const catalogResponse = await app.request('/api/products?category=Pulsa');
+  const catalog = (await catalogResponse.json()).data;
+  assert.equal(catalog.find((product) => product.buyer_sku_code === 'tsel20').available, true);
+  assert.equal(catalog.find((product) => product.buyer_sku_code === 'tsel-habis').available, false);
+  assert.equal(catalog.find((product) => product.buyer_sku_code === 'tipis').available, false);
+
+  const refused = await visitor()('/prepaid', { buyer_sku_code: 'tsel-habis', customer_no: '081200000000' });
+  assert.equal(refused.status, 400);
+});
+
+test('katalog pembeli bisa dimuat bertahap tanpa kehilangan produk sesudah batas halaman', async () => {
+  await query(`INSERT INTO products (buyer_sku_code, product_name, category, brand, product_type, base_price, markup_price, supplier)
+    SELECT 'bulk-' || i, 'Produk ' || i, 'Bulk', 'Bulk', 'prepaid', 1000, 100, 'vipayment'
+    FROM generate_series(1, 260) AS i`);
+  const pages = [];
+  for (const offset of [0, 250]) {
+    const response = await app.request(`/api/products?category=Bulk&offset=${offset}`);
+    pages.push(...(await response.json()).data);
+  }
+  assert.equal(pages.length, 260);
 });
 
 test('produk yang disembunyikan tidak bisa dibeli, dan sinkronisasi tidak memunculkannya lagi', async () => {

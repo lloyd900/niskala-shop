@@ -7,10 +7,15 @@ export async function syncProductsFromVipayment() {
     getVipaymentPrepaidServices(),
     getVipaymentGameServices(),
   ]);
-  const prepaidItems = Array.isArray(prepaidRes?.data) ? prepaidRes.data : [];
-  const gameItems = Array.isArray(gameRes?.data) ? gameRes.data : [];
+  if (!Array.isArray(prepaidRes?.data) || !Array.isArray(gameRes?.data)) {
+    throw new Error('Jawaban katalog VIPayment tidak dikenal');
+  }
+  const prepaidItems = prepaidRes.data;
+  const gameItems = gameRes.data;
 
   let synced = 0;
+  let hidden = 0;
+  const syncedCodes = [];
   await withTransaction(async (client) => {
     for (const item of [...prepaidItems, ...gameItems]) {
       const code = String(item.code || '').trim();
@@ -74,19 +79,29 @@ export async function syncProductsFromVipayment() {
           `${isGame ? '[vipayment-game] ' : ''}${String(item.description || item.note || '').slice(0, 3980)}`.trim() || null,
         ]
       );
+      syncedCodes.push(code);
       synced += 1;
     }
+    const unavailable = await client.query(
+      `UPDATE products SET seller_product_status = FALSE, updated_at = NOW()
+       WHERE supplier = 'vipayment' AND seller_product_status
+         AND NOT (buyer_sku_code = ANY($1::text[]))
+       RETURNING buyer_sku_code`,
+      [syncedCodes]
+    );
+    hidden = unavailable.rows.length;
   });
 
   return {
     synced,
+    hidden,
     prepaidCount: prepaidItems.length,
     gameCount: gameItems.length,
   };
 }
 
-export async function listActiveProducts({ type, category, search } = {}) {
-  const conditions = ["supplier IN ('vipayment','premiumkita')", "product_type = 'prepaid'", 'shop_active', 'buyer_product_status = TRUE', 'seller_product_status = TRUE'];
+export async function listActiveProducts({ type, category, search, offset = 0 } = {}) {
+  const conditions = ["supplier IN ('vipayment','premiumkita')", "product_type = 'prepaid'", 'shop_active'];
   const params = [];
 
   if (type && ['prepaid', 'postpaid'].includes(type)) {
@@ -101,14 +116,16 @@ export async function listActiveProducts({ type, category, search } = {}) {
     params.push(`%${search}%`);
     conditions.push(`(product_name ILIKE $${params.length} OR brand ILIKE $${params.length} OR buyer_sku_code ILIKE $${params.length})`);
   }
+  params.push(Math.max(0, Math.trunc(Number(offset)) || 0));
 
   const sql = `
     SELECT buyer_sku_code, product_name, category, brand, product_type,
-           sell_price, description
+           sell_price, description,
+           buyer_product_status AND seller_product_status AS available
     FROM products
     WHERE ${conditions.join(' AND ')}
-    ORDER BY category ASC, brand ASC, sell_price ASC
-    LIMIT 250
+    ORDER BY category ASC, brand ASC, sell_price ASC, buyer_sku_code ASC
+    LIMIT 250 OFFSET $${params.length}
   `;
   const { rows } = await pool.query(sql, params);
   return rows;

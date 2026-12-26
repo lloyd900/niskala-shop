@@ -22,7 +22,7 @@ export const moreGroups:Group[] = [
   {id:'emoney', name:'E-Wallet', icon:Wallet, desc:'Isi saldo dompet digital atau uang elektronikmu.'},
   {id:'lainnya', name:'Lainnya', icon:LayoutGrid, desc:'Produk digital lain yang tersedia di toko.'}
 ]
-export type Sku = {code:string, name:string, category:string, price:number, note?:string}
+export type Sku = {code:string, name:string, category:string, price:number, available:boolean, note?:string}
 export type Shop = {products:Product[], groups:Group[]}
 export type Product = {
   id: string

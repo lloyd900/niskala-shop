@@ -221,6 +221,22 @@ function PremiumCard({data,changed}:{data:Dashboard,changed:()=>Promise<void>}){
   </form>
 }
 
+function VipaymentCard({data,changed}:{data:Dashboard,changed:()=>Promise<void>}){
+  const [done,setDone]=useState('')
+  const task=useTask()
+  const act=(job:()=>Promise<string>)=>{setDone('');task.run(async()=>{const text=await job();await changed();setDone(text)})}
+  return <section className="box pay">
+    <h3>Katalog VIPayment</h3>
+    <p>Perbarui katalog prabayar dan game dari pemasok.</p>
+    {!data.vipayment_ready&&<small className="warn">VIPAYMENT_API_ID dan VIPAYMENT_API_KEY belum diisi di server.</small>}
+    <Result task={task} done={done}/>
+    <div className="mt-4"><button type="button" className="soft" disabled={task.busy||!data.vipayment_ready} onClick={()=>act(async()=>{
+        const result=await admin.syncVipayment()
+        return `${result.synced} produk diperbarui, ${result.hidden} tidak tersedia.`
+      })}><RefreshCw size={17}/>Sinkronkan VIPayment</button></div>
+  </section>
+}
+
 function ProductRow({item,saved}:{item:AdminProduct,saved:(p:AdminProduct)=>void}){
   const [value,setValue]=useState(String(item.markup_price))
   const task=useTask()
@@ -304,6 +320,7 @@ export function LiveAdmin({changed}:{changed:()=>void}){
     <div className="admin-cards">
       <ContactCard data={data} saved={d=>{setData(d);changed()}}/>
       <PremiumCard data={data} changed={async()=>{await refresh();setVersion(v=>v+1)}}/>
+      <VipaymentCard data={data} changed={refresh}/>
     </div>
     <ChatCard data={data} saved={d=>{setData(d);changed()}}/>
     <FooterCard data={data} saved={d=>{setData(d);changed()}}/>

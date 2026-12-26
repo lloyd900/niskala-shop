@@ -39,6 +39,7 @@ export async function readDashboard() {
     whatsapp,
     premium_markup: premiumMarkup,
     premium_ready: isPremiumKitaReady(),
+    vipayment_ready: Boolean(env.vipayment.apiId && env.vipayment.apiKey),
     premium: counts.rows[0],
     mode: env.mode,
     payment_ready: isPaymentReady(),

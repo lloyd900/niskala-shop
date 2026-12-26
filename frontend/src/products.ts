@@ -2,11 +2,8 @@
 import { groups, moreGroups, type Category, type Product, type Shop, type Sku } from './catalog'
 import { getProducts, type ApiProduct } from './api'
 
-// Batas baris GET /api/products. Lihat listActiveProducts di src/services/productService.js.
+// Batas halaman GET /api/products. Lihat listActiveProducts di src/services/productService.js.
 const LIMIT=250
-// Kategori prabayar VIPayment, dipakai hanya bila katalog tidak muat dalam satu jawaban
-const CATEGORIES=['Aplikasi Premium','E-Book','Pulsa','Data','PLN','Game','Games','Voucher','E-Money','Streaming','TV','Paket SMS & Telpon','Masa Aktif','Aktivasi Voucher','Aktivasi Perdana','Gas']
-const GAME_SEARCHES=['Mobile Legends','Free Fire','PUBG','Call of Duty','Arena of Valor','Genshin Impact','Honor of Kings','Valorant','Roblox','Honkai']
 
 const rules:[RegExp,Category][]=[
   [/^aplikasi premium$/i,'premium'],
@@ -36,7 +33,7 @@ export const productId=(p:Listing)=>groupOf(p)+'-'+p.brand.toLowerCase().replace
 function toSku(p:ApiProduct):Sku{
   const note=p.description?.trim()
   const name=displaySkuName(p.brand,p.product_name)
-  return {code:p.buyer_sku_code,name,category:p.category,price:Number(p.sell_price),note:note&&note!=='-'?note:undefined}
+  return {code:p.buyer_sku_code,name,category:p.category,price:Number(p.sell_price),available:p.available,note:note&&note!=='-'?note:undefined}
 }
 
 function displayBrandName(brand:string):string{
@@ -107,14 +104,12 @@ export function createShop(rows:ApiProduct[]):Shop{
 }
 
 async function loadType(type:'prepaid'){
-  const rows=await getProducts({type})
-  // Jawaban terpotong menurut abjad kategori, jadi minta tiap kategori supaya yang belakang tidak hilang
-  const names=[...new Set([...CATEGORIES,...rows.map(r=>r.category)])]
-  const parts=await Promise.all([
-    ...names.map(category=>getProducts({type,category})),
-    ...GAME_SEARCHES.map(search=>getProducts({type,search}))
-  ])
-  return [...new Map([...rows,...parts.flat()].map(r=>[r.buyer_sku_code,r])).values()]
+  const rows:ApiProduct[]=[]
+  for(let offset=0;;offset+=LIMIT){
+    const page=await getProducts({type,offset})
+    rows.push(...page)
+    if(page.length<LIMIT)return rows
+  }
 }
 export async function loadShop():Promise<Shop>{
   return createShop(await loadType('prepaid'))

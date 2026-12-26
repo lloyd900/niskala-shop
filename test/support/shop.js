@@ -34,7 +34,7 @@ env.meldapay.gapMs = 0;
 export const OWNER = 'a'.repeat(64);
 export const pulsa = { buyer_sku_code: 'tsel20', customer_no: '081200000000' };
 
-export const supplier = { sent: [], reply: {} };
+export const supplier = { sent: [], reply: {}, catalog: { prepaid: [], game: [] } };
 
 /**
  * MeldaPay tiruan sesuai dokumentasinya: tidak mengenal nomor pesanan, dan setiap permintaan membuat tagihan baru.
@@ -153,6 +153,10 @@ before(async () => {
     if (String(url) === 'https://premiumkita.com/app/') return premiumkitaFetch(options);
     if (!String(url).startsWith('https://vip-reseller.co.id/api/')) throw new Error('URL uji tidak dikenal');
     const body = Object.fromEntries(new URLSearchParams(options.body));
+    if (body.type === 'services') {
+      const type = new URL(url).pathname.endsWith('/game-feature') ? 'game' : 'prepaid';
+      return Response.json({ result: true, data: supplier.catalog[type] });
+    }
     supplier.sent.push(body);
     const reply = typeof supplier.reply === 'function' ? await supplier.reply(body) : supplier.reply;
     const data = { trxid: body.trxid || 'VP' + supplier.sent.length, status: vipStatus(reply.status), note: reply.sn };
@@ -162,6 +166,7 @@ before(async () => {
 beforeEach(async () => {
   supplier.sent = [];
   supplier.reply = { status: 'Sukses', sn: 'TOKEN-RAHASIA' };
+  supplier.catalog = { prepaid: [], game: [] };
   Object.assign(gateway, { calls: [], bills: new Map(), before: null, after: null, busy: 0, buyerPaysFee: false });
   Object.assign(premiumkita, { products: [], orders: [], calls: [], order: {}, before: null, after: null, busy: 0 });
   await db.exec('TRUNCATE settings, refund_targets, order_resolutions, payments, wallet_mutations, transactions, webhook_logs, early_access_accounts, early_access_invites RESTART IDENTITY; UPDATE wallets SET balance = 250000');

@@ -54,7 +54,7 @@ export function LiveCheckout({product:p,groups,testing}:{product:Product,groups:
     // Bila gagal dimuat, harga lama tetap tampil. Server memastikannya lagi saat memesan.
     if(!latest)return
     setSkus(latest)
-    if(code&&!latest.some(s=>s.code===code)){setCode('');setOpen(false)}
+    if(code&&!latest.some(s=>s.code===code&&s.available&&payable(s.price))){setCode('');setOpen(false)}
   }
   useEffect(()=>{refresh()},[])
 
@@ -62,7 +62,8 @@ export function LiveCheckout({product:p,groups,testing}:{product:Product,groups:
   const category=categories.includes(tab)?tab:categories[0]
   const listed=skus.filter(s=>s.category===category)
   const shown=listed.filter(s=>s.name.toLowerCase().includes(find.trim().toLowerCase()))
-  const sku=skus.find(s=>s.code===code)??(skus.length===1&&(payable(skus[0].price))?skus[0]:undefined)
+  const sku=skus.find(s=>s.code===code&&s.available&&payable(s.price))
+    ??(skus.length===1&&skus[0].available&&payable(skus[0].price)?skus[0]:undefined)
   const customerNo=target.trim()+(p.zone?'|'+zone:'')
   const key=sku?.code+'|'+customerNo
   const tx=order?.key===key?order.tx:null
@@ -125,9 +126,9 @@ export function LiveCheckout({product:p,groups,testing}:{product:Product,groups:
           {categories.length>1&&<div className="tabs mb-4">{categories.map(c=><button type="button" key={c} aria-pressed={c===category} onClick={()=>{setTab(c);setCode('')}}>{c}</button>)}</div>}
           {listed.length>18&&<input className="mb-4" type="search" aria-label="Saring pilihan" placeholder="Saring pilihan…" value={find} onChange={e=>setFind(e.target.value)}/>}
           <div className="options">{shown.map(s=>
-            <button key={s.code} className="option" type="button" disabled={!payable(s.price)} aria-pressed={sku?.code===s.code} onClick={()=>setCode(s.code)}>
+            <button key={s.code} className="option" type="button" disabled={!s.available||!payable(s.price)} aria-pressed={sku?.code===s.code} onClick={()=>setCode(s.code)}>
               <span>{s.name}</span><b>{rp(s.price)}</b>{sku?.code===s.code&&<Check size={16}/>}
-              {!payable(s.price)&&<small>Di luar batas QRIS</small>}
+              {!s.available?<small>Stok habis / tidak tersedia</small>:!payable(s.price)&&<small>Di luar batas QRIS</small>}
             </button>)}</div>
           {!shown.length&&<p>Pilihan tidak ditemukan.</p>}
           {sku?.note&&<p className="notice"><Info size={18}/><span className="note">{sku.note}</span></p>}

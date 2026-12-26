@@ -23,8 +23,8 @@ const report = (job) => async (c) => {
 };
 
 productsRoute.get('/', async (c) => {
-  const { type, category, search } = c.req.query();
-  const products = await listActiveProducts({ type, category, search });
+  const { type, category, search, offset } = c.req.query();
+  const products = await listActiveProducts({ type, category, search, offset });
   return c.json({ ok: true, count: products.length, data: products });
 });
 

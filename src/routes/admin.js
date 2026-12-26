@@ -8,6 +8,7 @@ import {
 } from '../services/adminService.js';
 import { listIssues, listResolutions, resolveIssue } from '../services/issueService.js';
 import { syncPremiumProducts } from '../services/premiumService.js';
+import { syncProductsFromVipayment } from '../services/productService.js';
 import { approveRefund, resetRefundTarget } from '../services/refundService.js';
 import { closeAdminSession, hasAdminSession, isAdminReady, openAdminSession, tryAdminToken } from '../utils/adminSession.js';
 import { PublicError, readBody } from '../utils/input.js';
@@ -88,6 +89,7 @@ adminRoute.post('/premium/markup', async (c) =>
   c.json({ ok: true, data: await savePremiumMarkup((await readBody(c)).markup_price) }));
 
 adminRoute.post('/premium/sync', async (c) => c.json({ ok: true, data: await syncPremiumProducts() }));
+adminRoute.post('/vipayment/sync', async (c) => c.json({ ok: true, data: await syncProductsFromVipayment() }));
 
 /** Pesanan bermasalah yang masih terbuka, atau dengan ?done=1 yang sudah diputuskan. */
 adminRoute.get('/issues', async (c) => {

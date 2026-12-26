@@ -8,7 +8,7 @@ export type Contact={label:string,href:string}
 
 export type ApiProduct={
   buyer_sku_code:string, product_name:string, category:string, brand:string,
-  product_type:'prepaid'|'postpaid', sell_price:string, description:string|null
+  product_type:'prepaid'|'postpaid', sell_price:string, description:string|null, available:boolean
 }
 export type Tx={
   ref_id:string, buyer_sku_code:string, product_name?:string, category?:string, brand?:string,
@@ -62,8 +62,11 @@ async function call<T>(path:string,body?:object,raw=false,method?:string):Promis
   throw new ApiError(!message||hide?broken:message,res.status)
 }
 
-export const getProducts=(filter:{type?:string,category?:string,search?:string})=>
-  call<ApiProduct[]>('/products?'+new URLSearchParams(filter))
+export const getProducts=(filter:{type?:string,category?:string,search?:string,offset?:number})=>{
+  const query=new URLSearchParams()
+  Object.entries(filter).forEach(([key,value])=>{if(value!==undefined)query.set(key,String(value))})
+  return call<ApiProduct[]>('/products?'+query)
+}
 export const getOrder=(ref:string)=>call<Tx>('/orders/'+encodeURIComponent(ref))
 export const createOrder=(sku:string,customerNo:string,ref:string)=>
   call<Tx>('/orders/prepaid',{buyer_sku_code:sku,customer_no:customerNo,ref_id:ref,payment_method:'direct'})
@@ -82,6 +85,7 @@ export type Dashboard={
   footer:FooterData,
   early_access_enabled:boolean,
   whatsapp:string|null, premium_markup:number, premium_ready:boolean, mode:string,
+  vipayment_ready:boolean,
   payment_ready:boolean, payment_error:string|null,
   premium:{total:number, sold:number, updated_at:string|null}
 }
@@ -115,6 +119,7 @@ export const admin={
   saveWhatsapp:(whatsapp:string)=>call<Dashboard>('/admin/whatsapp',{whatsapp},true),
   saveMarkup:(markup_price:number)=>call<{updated:number}>('/admin/premium/markup',{markup_price},true),
   sync:()=>call<{synced:number,skipped:number,hidden:number}>('/admin/premium/sync',{},true),
+  syncVipayment:()=>call<{synced:number,hidden:number,prepaidCount:number,gameCount:number}>('/admin/vipayment/sync',{},true),
   products:(filter:Record<string,string>)=>call<{total:number,items:AdminProduct[]}>('/admin/products?'+new URLSearchParams(filter),undefined,true),
   issues:(offset:number)=>call<{total:number,items:Issue[]}>('/admin/issues?offset='+offset,undefined,true),
   resolutions:(offset:number)=>call<{total:number,items:Resolution[]}>('/admin/issues?done=1&offset='+offset,undefined,true),

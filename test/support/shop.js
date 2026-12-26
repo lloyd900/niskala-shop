@@ -142,7 +142,7 @@ before(async () => {
   const schema = readFileSync(new URL('../../database/schema.sql', import.meta.url), 'utf8');
   await db.exec(schema);
   await db.exec(schema); // skema harus aman dijalankan ulang
-  await db.exec(`INSERT INTO users (name, email, phone, role) VALUES ('Demo Member', 'demo@ppob.local', '081234567890', 'member');
+  await db.exec(`INSERT INTO users (name, email, phone, role) VALUES ('Demo Member', 'demo@ppob.local', '081234567890', 'user');
     INSERT INTO wallets (user_id, balance) SELECT id, 250000 FROM users`);
   await db.exec(`INSERT INTO products (buyer_sku_code, product_name, category, brand, product_type, base_price, markup_price, supplier)
     VALUES ('tsel20', 'Pulsa Telkomsel 20.000', 'Pulsa', 'TELKOMSEL', 'prepaid', 20000, 1000, 'vipayment'),
@@ -170,6 +170,7 @@ beforeEach(async () => {
   Object.assign(gateway, { calls: [], bills: new Map(), before: null, after: null, busy: 0, buyerPaysFee: false });
   Object.assign(premiumkita, { products: [], orders: [], calls: [], order: {}, before: null, after: null, busy: 0 });
   await db.exec('TRUNCATE settings, refund_targets, order_resolutions, payments, wallet_mutations, transactions, webhook_logs, early_access_accounts, early_access_invites RESTART IDENTITY; UPDATE wallets SET balance = 250000');
+  await db.exec("DELETE FROM users WHERE email <> 'demo@ppob.local'");
 });
 after(async () => {
   globalThis.fetch = realFetch;

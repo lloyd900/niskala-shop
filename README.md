@@ -8,6 +8,8 @@ Untuk uji Early Access pada environment Production:
 - Atur `APP_MODE=development`, `EARLY_ACCESS_MODE=true`, dan `ADMIN_ONLY_MODE=false` pada environment yang dipakai tester.
 - Gunakan kunci sandbox MeldaPay berawalan `SBX_`. Jangan aktifkan pesanan PremiumKita sungguhan selama pengujian.
 - Simpan `ADMIN_API_TOKEN`, `MELDAPAY_API_KEY`, dan `MELDAPAY_WEBHOOK_SECRET` sebagai environment variables bertipe Secret di Vercel. Jangan commit nilai rahasia atau berkas `.env`.
+- Pengunjung dapat membuat akun lewat menu **Masuk ke akun**; tester tetap harus memakai undangan Early Access. Akun hanya melihat saldo dan riwayat transaksinya sendiri; pesanan lama sebagai tamu tidak dipindahkan ke akun.
+- `npm run setup` memperbarui skema dan memindahkan akun Early Access lama ke sistem akun terpadu. Saldo akun tetap hanya-baca dan tidak tersedia untuk pembayaran.
 
 Setelah mengubah environment variables, buat deployment baru agar nilainya diterapkan.
 

@@ -28,13 +28,14 @@ function assertPayable(order) {
  * Stok PremiumKita sedikit dan cepat berubah, jadi dipastikan tepat sebelum tagihan baru dibuat.
  * Mengembalikan jumlahnya untuk assertStockFree. Stok habis dan harga naik ditolak oleh assertPayable.
  */
-async function checkPremiumStock({ refId, ownerHash }) {
+async function checkPremiumStock({ refId, ownerHash, userId }) {
   const { rows } = await pool.query(
     `SELECT t.buyer_sku_code
      FROM transactions t
-     WHERE t.ref_id = $1 AND t.owner_hash = $2 AND t.supplier = $3 AND t.status = 'unpaid'
+     WHERE t.ref_id = $1 AND (t.owner_hash = $2 OR ($3::bigint IS NOT NULL AND t.user_id = $3))
+       AND t.supplier = $4 AND t.status = 'unpaid'
        AND NOT EXISTS (SELECT 1 FROM payments WHERE ref_id = t.ref_id AND status = 'pending')`,
-    [refId, ownerHash, PREMIUM]
+    [refId, ownerHash, userId, PREMIUM]
   );
   if (!rows.length) return null;
 
@@ -61,7 +62,7 @@ async function assertStockFree(client, order, stock) {
 }
 
 /** Mengambil tagihan yang masih terbuka, atau mencatat percobaan baru (isNew) sebelum MeldaPay dihubungi. */
-async function openAttempt({ refId, ownerHash, stock }) {
+async function openAttempt({ refId, ownerHash, userId, stock }) {
   return withTransaction(async (client) => {
     const orders = await client.query(
       `SELECT t.*, p.base_price AS current_cost,
@@ -69,9 +70,10 @@ async function openAttempt({ refId, ownerHash, stock }) {
               t.created_at > NOW() - INTERVAL '1 hour' AS is_fresh
        FROM transactions t
        JOIN products p ON p.buyer_sku_code = t.buyer_sku_code
-       WHERE t.ref_id = $1 AND t.owner_hash = $2
+       WHERE t.ref_id = $1
+         AND (t.owner_hash = $2 OR ($3::bigint IS NOT NULL AND t.user_id = $3))
        FOR UPDATE OF t`,
-      [refId, ownerHash]
+      [refId, ownerHash, userId]
     );
     const order = orders.rows[0];
     if (!order) throw new PublicError('Transaksi tidak ditemukan', 404);
@@ -138,12 +140,12 @@ function finishBill(payment) {
  * Menyiapkan QRIS untuk satu pesanan. Tagihan baru hanya dibuat
  * setelah MeldaPay memastikan tagihan sebelumnya sudah tidak berlaku.
  */
-export async function startPayment({ refId, ownerHash }) {
+export async function startPayment({ refId, ownerHash, userId = null }) {
   if (!isPaymentReady()) throw new PublicError('Pembayaran belum tersedia', 503);
 
   for (let round = 0; round < 2; round += 1) {
-    const stock = await checkPremiumStock({ refId, ownerHash });
-    let payment = await openAttempt({ refId, ownerHash, stock });
+    const stock = await checkPremiumStock({ refId, ownerHash, userId });
+    let payment = await openAttempt({ refId, ownerHash, userId, stock });
     if (payment.status === 'creating') {
       payment = await finishBill(payment);
     } else if (payment.status === 'pending' && payment.expires_at <= new Date()) {

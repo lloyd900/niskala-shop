@@ -114,7 +114,7 @@ function Account({tx}:{tx:Tx}){
     if(value!.length>80&&/\s/.test(value!)||!label&&lines.length>1&&/\s/.test(line))return <p key={i}>{line}</p>
     return <div key={i}>{label&&<small>{label}</small>}<Copyable text={value!}/></div>
   })}</div>
-  <p className="notice">Simpan data ini sekarang. Invoice hanya bisa dibuka dari browser ini, paling lama 30 hari.{isPremium(tx)&&' Setelah masuk ke aplikasi, simpan tangkapan layarnya karena penyedia memintanya untuk klaim garansi.'}</p>
+  <p className="notice">Simpan data ini sekarang. Invoice bisa dibuka dari browser pemesan atau akun yang dipakai saat membuat pesanan, paling lama 30 hari.{isPremium(tx)&&' Setelah masuk ke aplikasi, simpan tangkapan layarnya karena penyedia memintanya untuk klaim garansi.'}</p>
   {support&&isPremium(tx)&&<p className="notice"><span>Butuh kode OTP atau bantuan masuk? <Contact id={tx.ref_id}/></span></p>}</>
 }
 /** SN token PLN dari pemasok berbentuk token/nama/tarif/daya/kWh. */
@@ -156,7 +156,7 @@ export function LiveInvoice({id}:{id:string}){
   const task=useTask()
   if(!tx)return error?
     error.status===404?<div className="narrow box"><h2>Invoice tidak bisa dibuka</h2>
-      <p>Nomor {id} tidak ditemukan di sesi ini. Invoice hanya bisa dibuka dari browser yang dipakai memesan.</p>
+      <p>Nomor {id} tidak ditemukan. Pastikan kamu memakai browser pemesan atau masuk ke akun yang dipakai saat membuat pesanan.</p>
       <p>Jika dana sudah terpotong, jangan pesan ulang. <Contact id={id}/></p>
       <a className="btn mt-5" href="#transaksi">Ke daftar transaksi</a></div>:
     <div className="narrow box"><h2>Status belum bisa dimuat</h2><p>{error.message}</p>

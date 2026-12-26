@@ -4,11 +4,24 @@
 CREATE TABLE IF NOT EXISTS users (
   id BIGSERIAL PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
-  email VARCHAR(160) UNIQUE NOT NULL,
+  email VARCHAR(254) UNIQUE NOT NULL,
   phone VARCHAR(30),
-  role VARCHAR(20) NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'reseller', 'admin')),
+  role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'reseller', 'admin', 'mod', 'owner', 'developer')),
+  password_hash VARCHAR(160),
+  early_access BOOLEAN NOT NULL DEFAULT FALSE,
+  session_version INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(160);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS early_access BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ALTER COLUMN email TYPE VARCHAR(254);
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+UPDATE users SET role = 'user' WHERE role = 'member';
+ALTER TABLE users ALTER COLUMN role SET DEFAULT 'user';
+ALTER TABLE users ADD CONSTRAINT users_role_check
+  CHECK (role IN ('user', 'reseller', 'admin', 'mod', 'owner', 'developer'));
 
 CREATE TABLE IF NOT EXISTS wallets (
   user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -75,6 +88,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 -- Kepemilikan pesanan dan bukti pembayaran. ALTER dipakai agar aman untuk database yang sudah ada.
 -- Transaksi lama tanpa owner_hash tidak dapat dibuka lewat API publik.
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id);
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS owner_hash CHAR(64);
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS payment_ref VARCHAR(120);
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
@@ -118,6 +132,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_payment_ref
 
 CREATE INDEX IF NOT EXISTS idx_transactions_status_created
   ON transactions (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_created
+  ON transactions (user_id, created_at DESC) WHERE user_id IS NOT NULL;
 
 -- Tagihan QRIS di MeldaPay. Satu pesanan bisa punya beberapa tagihan, tetapi hanya satu yang terbuka.
 -- provider_id adalah invoice_id MeldaPay, satu-satunya penghubung antara uang yang masuk dan pesanan.
@@ -203,3 +219,15 @@ CREATE TABLE IF NOT EXISTS early_access_invites (
   email VARCHAR(254),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+INSERT INTO users (name, email, password_hash, role, early_access)
+SELECT LEFT(SPLIT_PART(email, '@', 1), 120), email, password_hash, 'user', TRUE
+FROM early_access_accounts
+WHERE email IS NOT NULL AND password_hash IS NOT NULL
+ON CONFLICT (email) DO UPDATE SET
+  password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash),
+  early_access = TRUE;
+
+INSERT INTO wallets (user_id)
+SELECT id FROM users
+ON CONFLICT (user_id) DO NOTHING;

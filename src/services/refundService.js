@@ -47,10 +47,12 @@ function readTarget({ bank, account, holder }) {
 }
 
 /** Rekening hanya bisa diisi sekali, supaya tidak berubah saat admin sedang mentransfer. */
-export async function saveRefundTarget({ refId, ownerHash, ...input }) {
+export async function saveRefundTarget({ refId, ownerHash, userId = null, ...input }) {
   await withTransaction(async (client) => {
     const { rows } = await client.query(
-      'SELECT 1 FROM transactions WHERE ref_id = $1 AND owner_hash = $2 FOR UPDATE', [refId, ownerHash]);
+      `SELECT 1 FROM transactions
+       WHERE ref_id = $1 AND (owner_hash = $2 OR ($3::bigint IS NOT NULL AND user_id = $3))
+       FOR UPDATE`, [refId, ownerHash, userId]);
     if (!rows.length) throw new PublicError('Transaksi tidak ditemukan', 404);
     if (!(await readDue(client, refId))) throw new PublicError('Tidak ada dana yang perlu dikembalikan untuk pesanan ini', 409);
     const { bank, account, holder } = readTarget(input);

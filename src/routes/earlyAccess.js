@@ -19,7 +19,7 @@ earlyAccessRoute.get('/me', async (c) => {
   return c.json({ ok: true, data: account });
 });
 earlyAccessRoute.post('/register', async (c) => {
-  const account = await registerTester(await readBody(c));
+  const account = await registerTester(c, await readBody(c));
   return c.json({ ok: true, data: account }, 201);
 });
 earlyAccessRoute.post('/login', async (c) => {

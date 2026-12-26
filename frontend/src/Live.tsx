@@ -1,11 +1,10 @@
-// Toko sungguhan untuk pembeli tamu, dan dashboard admin di #admin.
-// Akun reseller, saldo dan OTP belum punya backend, jadi tidak ditampilkan.
+// Toko dan dashboard admin. Akun pembeli memiliki profil serta riwayat; saldo hanya-baca.
 import { useEffect, useState } from 'react'
 import { Headset, Home as HomeIcon, Info, PackageOpen, ReceiptText, RefreshCw } from 'lucide-react'
-import { getContact, getShopStatus, type Contact, type FooterData } from './api'
-import { earlyAccess, type EarlyAccessUser } from './api'
+import { account, getContact, getShopStatus, type Contact, type EarlyAccessUser, type FooterData } from './api'
 import type { Shop } from './catalog'
 import { FAQ, Home, ProductSearch } from './Home'
+import { Account } from './Account'
 import { EarlyAccess } from './EarlyAccess'
 import { LiveAdmin } from './LiveAdmin'
 import { LiveCheckout } from './LiveCheckout'
@@ -27,7 +26,7 @@ export function Live(){
   const [adminOnly,setAdminOnly]=useState(false)
   const [accessState,setAccessState]=useState<'loading'|'ready'|'error'>('loading')
   const [earlyAccessEnabled,setEarlyAccessEnabled]=useState(false)
-  const [tester,setTester]=useState<EarlyAccessUser|null>(null)
+  const [member,setMember]=useState<EarlyAccessUser|null>(null)
   const [accessError,setAccessError]=useState('')
   const [support,setSupport]=useState<Contact|null>(null)
   const [chatUrl,setChatUrl]=useState<string|null>(null)
@@ -51,11 +50,11 @@ export function Live(){
       setEarlyAccessEnabled(status.earlyAccess)
       if(status.earlyAccess){
         try{
-          const account=await earlyAccess.me()
-          if(active)setTester(account)
+          const signedIn=await account.me()
+          if(active)setMember(signedIn)
         }catch(error){
           if((error as {status?:number}).status!==401)throw error
-          if(active)setTester(null)
+          if(active)setMember(null)
         }
       }
       if(active)setAccessState('ready')
@@ -66,21 +65,23 @@ export function Live(){
     return ()=>{active=false}
   },[])
   useEffect(()=>{
-    if(accessState!=='ready'||(earlyAccessEnabled&&!tester))return
+    if(accessState!=='ready'||(earlyAccessEnabled&&!member?.early_access))return
     load()
     loadContact()
-  },[accessState,earlyAccessEnabled,tester])
+  },[accessState,earlyAccessEnabled,member?.early_access])
 
   function content(){
-    if(page==='admin')return <LiveAdmin changed={()=>{if(!earlyAccessEnabled||tester){loadContact();load()}}}/>
+    if(page==='admin')return <LiveAdmin changed={()=>{if(!earlyAccessEnabled||member?.early_access){loadContact();load()}}}/>
     if(accessState==='loading')return <div className="narrow box" role="status">Memeriksa akses Early Access…</div>
     if(accessState==='error')return <div className="narrow box"><h2>Akses belum bisa dimuat</h2><p>{accessError}</p></div>
-    if(earlyAccessEnabled&&!tester){
-      if(page==='early-access')return <EarlyAccess invite={id} onLogin={account=>{setTester(account);location.hash='beranda'}}/>
+    if(page==='akun'||page==='daftar')return <Account register={page==='daftar'} onLogin={setMember}/>
+    if(earlyAccessEnabled&&!member?.early_access){
+      if(page==='early-access')return <EarlyAccess invite={id} onLogin={member=>{setMember(member);location.hash='beranda'}}/>
       return <div className="narrow box early-access">
         <p className="tag">Early Access</p><h2>Akses terbatas</h2>
         <p>Niskala Shop sedang dalam uji coba terbatas. Masuk dengan akun tester atau gunakan tautan undangan dari admin.</p>
         <a className="btn mt-5" href="#early-access">Masuk ke Early Access</a>
+        <p className="mt-4">Pengaturan akun umum tersedia di <a className="lime" href="#akun">Akun</a>.</p>
       </div>
     }
     if(adminOnly)return <div className="narrow box">
@@ -96,10 +97,7 @@ export function Live(){
       {support&&<p>Hubungi <a className="lime" href={support.href}>{support.label}</a> dan sebutkan nomor invoice.</p>}
       <a className="btn mt-5" href="#transaksi">Cek transaksi</a></div><FAQ/></div>
     if(Object.hasOwn(policies,page))return <LivePolicy id={page}/>
-    if(page==='early-access')return <EarlyAccess onLogin={account=>{setTester(account);location.hash='beranda'}}/>
-    if(['akun','daftar','deposit'].includes(page))return <div className="narrow box"><h2>Belum tersedia</h2>
-      <p>Akun reseller dan saldo belum dibuka. Kamu tetap bisa membeli sebagai tamu dan membayar dengan QRIS.</p>
-      <a className="btn mt-5" href="#beranda">Lihat produk</a></div>
+    if(page==='early-access')return <EarlyAccess onLogin={member=>{setMember(member);location.hash='beranda'}}/>
     // Halaman di bawah ini membutuhkan katalog
     if(error&&!shop)return <div className="narrow box empty"><Info size={36}/><h2>Katalog belum bisa dimuat</h2><p>{error}</p>
       <button className="btn" onClick={load}><RefreshCw size={17}/>Coba lagi</button></div>
@@ -117,12 +115,13 @@ export function Live(){
   }
   const home=page==='beranda'||page==='beli'||!!shop?.groups.some(g=>g.id===page)
   const logout=async()=>{
-    await earlyAccess.logout()
-    setTester(null)
+    await account.logout()
+    setMember(null)
     location.hash='early-access'
   }
   return <Support.Provider value={support}><Shell route={route} links={links} active={page==='invoice'?'transaksi':home?'beranda':page} back={!home} tag={earlyAccessEnabled?'Early Access':testing?'Mode uji':undefined}
-    account={earlyAccessEnabled?(tester?<button className="soft" onClick={()=>logout().catch(error=>console.error('Keluar Early Access gagal.',error))}>Keluar</button>:<a className="btn" href="#early-access">Masuk</a>):undefined}
+    account={<>{member?.early_access&&!member.admin_session&&<button className="soft" onClick={()=>logout().catch(error=>console.error('Keluar akun gagal.',error))}>Keluar</button>}
+      <a className="btn" href={member?'#akun':earlyAccessEnabled?'#early-access':'#akun'}>{member?'Akun':earlyAccessEnabled?'Masuk':'Masuk ke akun'}</a></>}
     note={testing?'Mode uji · Pembayaran dan pengiriman hanya tes, tanpa uang nyata.':'Pembayaran QRIS diproses oleh MeldaPay.'} footer={footer} groups={shop?.groups} chatUrl={testing||adminOnly?null:chatUrl}>
     {shop&&loadingShop&&<p className="narrow box" role="status">Produk awal sudah tampil; sedang memuat katalog lainnya…</p>}
     {shop&&error&&<div className="narrow box" role="alert"><h2>Katalog belum selesai dimuat</h2><p>{error}</p><button className="btn" onClick={load}><RefreshCw size={17}/>Coba lagi</button></div>}

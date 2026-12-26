@@ -417,13 +417,14 @@ export function sendPaidOrder(order) {
   return sendToProvider(order);
 }
 
-export async function getTransactionByRefId(refId, ownerHash) {
+export async function getTransactionByRefId(refId, ownerHash, userId = null) {
   const { rows } = await pool.query(
     `SELECT t.*, p.product_name, p.category, p.brand
      FROM transactions t
      LEFT JOIN products p ON p.buyer_sku_code = t.buyer_sku_code
-     WHERE t.ref_id = $1 AND t.owner_hash = $2`,
-    [refId, ownerHash]
+     WHERE t.ref_id = $1
+       AND (t.owner_hash = $2 OR ($3::bigint IS NOT NULL AND t.user_id = $3))`,
+    [refId, ownerHash, userId]
   );
   return rows[0] || null;
 }

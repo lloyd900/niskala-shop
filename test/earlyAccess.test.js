@@ -113,3 +113,16 @@ test('admin dapat mencabut undangan dan undangan yang dicabut tidak dapat didaft
   }));
   assert.equal(result.status, 400);
 });
+
+test('sesi admin tetap mendapat akses Early Access dengan cookie API yang sesuai', async () => {
+  const login = await admin('/login', post({ token: TOKEN }));
+  assert.equal(login.status, 200);
+  assert.match(login.set, /Path=\/api(?:;|$)/);
+  const cookie = login.set.split(';')[0];
+  const account = await app.request('/api/account/me', { headers: { cookie } });
+  assert.equal(account.status, 200);
+  const data = (await account.json()).data;
+  assert.equal(data.admin_session, true);
+  assert.equal(data.early_access, true);
+  assert.equal((await app.request('/api/products', { headers: { cookie } })).status, 200);
+});

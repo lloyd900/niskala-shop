@@ -8,6 +8,7 @@ import { readRefund, saveRefundTarget } from '../services/refundService.js';
 import { PublicError, readBody } from '../utils/input.js';
 import { ensureOwner, readOwner } from '../utils/session.js';
 import { limitVisits } from '../utils/visitor.js';
+import { currentAccount } from '../services/accountService.js';
 
 export const ordersRoute = new Hono();
 
@@ -39,11 +40,21 @@ ordersRoute.use('*', async (c, next) => {
 
 ordersRoute.post('/prepaid', limitVisits(30, 10), async (c) => {
   const order = await readOrder(c);
-  return c.json({ ok: true, data: publicView(await createPrepaidOrder({ ...order, ownerHash: ensureOwner(c) })) }, 201);
+  const account = await currentAccount(c);
+  return c.json({ ok: true, data: publicView(await createPrepaidOrder({
+    ...order,
+    ownerHash: ensureOwner(c),
+    userId: account?.id ?? null,
+  })) }, 201);
 });
 
 ordersRoute.post('/:refId/payment', limitVisits(30, 10), async (c) => {
-  const payment = await startPayment({ refId: c.req.param('refId'), ownerHash: readOwner(c) });
+  const account = await currentAccount(c);
+  const payment = await startPayment({
+    refId: c.req.param('refId'),
+    ownerHash: readOwner(c),
+    userId: account?.id ?? null,
+  });
   return c.json({ ok: true, data: payment });
 });
 
@@ -51,18 +62,21 @@ ordersRoute.post('/:refId/payment', limitVisits(30, 10), async (c) => {
 ordersRoute.post('/:refId/refund', limitVisits(10, 10), async (c) => {
   const { bank, account, holder } = await readBody(c);
   const refId = c.req.param('refId');
-  await saveRefundTarget({ refId, ownerHash: readOwner(c), bank, account, holder });
+  const member = await currentAccount(c);
+  await saveRefundTarget({ refId, ownerHash: readOwner(c), userId: member?.id ?? null, bank, account, holder });
   return c.json({ ok: true, data: await readRefund(refId) });
 });
 
 ordersRoute.get('/:refId', async (c) => {
   const owner = readOwner(c);
+  const account = await currentAccount(c);
+  const userId = account?.id ?? null;
   const refId = c.req.param('refId');
-  let tx = owner && await getTransactionByRefId(refId, owner);
+  let tx = await getTransactionByRefId(refId, owner, userId);
   let payment = null;
   if (tx?.status === 'unpaid') {
     payment = await readOpenPayment(refId);
-    tx = await getTransactionByRefId(refId, owner);
+    tx = await getTransactionByRefId(refId, owner, userId);
   }
   // Respons sama untuk invoice yang tidak ada dan invoice milik orang lain
   if (!tx) throw new PublicError('Transaksi tidak ditemukan', 404);

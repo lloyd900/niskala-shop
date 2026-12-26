@@ -9,7 +9,7 @@
     "setup": "node database/setup.js",
     "sandbox": "node src/sandbox/server.js",
     "test:sandbox": "node --test test/sandbox.test.js",
-    "test:orders": "node --test test/orders.test.js test/recovery.test.js test/payments.test.js test/premium.test.js test/admin.test.js test/issues.test.js test/refunds.test.js test/security.test.js",
+    "test:orders": "node --test test/orders.test.js test/recovery.test.js test/payments.test.js test/premium.test.js test/admin.test.js test/account.test.js test/issues.test.js test/refunds.test.js test/security.test.js",
     "test:vipayment": "node --test test/vipayment.test.js"
   },
   "dependencies": {

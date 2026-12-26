@@ -131,10 +131,34 @@ export const admin={
   saveProduct:(sku:string,change:{markup_price?:number,shop_active?:boolean})=>call<AdminProduct>('/admin/products',{sku,...change},true),
 }
 
-export type EarlyAccessUser={id:number,email:string}
+export type EarlyAccessUser={
+  id:number|null,name:string,email:string|null,phone:string|null,
+  role:'user'|'reseller'|'admin'|'mod'|'owner'|'developer',
+  early_access:boolean,admin_session?:boolean
+}
+export type AccountTransaction={
+  ref_id:string,buyer_sku_code:string,product_name:string,customer_no:string,amount:number,
+  payment_method:'wallet'|'direct',status:Tx['status'],created_at:string,paid_at:string|null
+}
+export type WalletMutation={
+  ref_id:string,type:'deposit'|'debit'|'refund',amount:number,balance_after:number,
+  description:string|null,created_at:string
+}
+export type AccountSummary={
+  account:EarlyAccessUser,balance:number,transactions:AccountTransaction[],wallet_mutations:WalletMutation[]
+}
+export const account={
+  register:(name:string,email:string,password:string)=>call<EarlyAccessUser>('/account/register',{name,email,password},true),
+  login:(email:string,password:string)=>call<EarlyAccessUser>('/account/login',{email,password},true),
+  me:()=>call<EarlyAccessUser>('/account/me',undefined,true),
+  logout:()=>call('/account/logout',{},true),
+  summary:()=>call<AccountSummary>('/account/summary',undefined,true),
+  changeEmail:(currentPassword:string,email:string)=>call<EarlyAccessUser>('/account/email',{currentPassword,email},true),
+  changePassword:(currentPassword:string,newPassword:string)=>call<EarlyAccessUser>('/account/password',{currentPassword,newPassword},true),
+}
 export type EarlyAccessInvite={id:number,label:string,expires_at:string,token?:string}
 export type EarlyAccessAdmin={
-  accounts:Array<EarlyAccessUser&{created_at:string}>,
+  accounts:Array<{id:number,email:string,created_at:string}>,
   invites:Array<EarlyAccessInvite&{created_at:string}>
 }
 export const earlyAccess={

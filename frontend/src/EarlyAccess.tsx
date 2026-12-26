@@ -11,8 +11,10 @@ export function EarlyAccess({invite,onLogin}:{invite?:string,onLogin:(user:Early
   function submit(event:FormEvent){
     event.preventDefault()
     task.run(async()=>{
-      if(registering)await earlyAccess.register(invite!,email,password)
-      onLogin(await earlyAccess.login(email,password))
+      const account=registering
+        ?await earlyAccess.register(invite!,email,password)
+        :await earlyAccess.login(email,password)
+      onLogin(account)
     })
   }
   return <div className="narrow box pay early-access">

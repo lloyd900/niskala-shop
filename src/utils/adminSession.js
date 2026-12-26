@@ -6,7 +6,8 @@ import { safeEqual } from './crypto.js';
 import { clientAddress, counter } from './visitor.js';
 
 const COOKIE = 'ppob_admin';
-const PATH = '/api/admin';
+const PATH = '/api';
+const LEGACY_PATH = '/api/admin';
 const MAX_AGE = 8 * 60 * 60;
 const EXAMPLE_TOKEN = 'ganti-dengan-admin-token-rahasia';
 const wrong = counter(10, 15);
@@ -39,9 +40,13 @@ export function openAdminSession(c) {
     path: PATH,
     maxAge: MAX_AGE,
   });
+  deleteCookie(c, COOKIE, { path: LEGACY_PATH });
 }
 
-export const closeAdminSession = (c) => deleteCookie(c, COOKIE, { path: PATH });
+export function closeAdminSession(c) {
+  deleteCookie(c, COOKIE, { path: PATH });
+  deleteCookie(c, COOKIE, { path: LEGACY_PATH });
+}
 
 export function hasAdminSession(c) {
   const [expires, signature] = String(getCookie(c, COOKIE) ?? '').split('.');

@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { env } from './config/env.js';
+import { accountRoute } from './routes/account.js';
 import { adminRoute } from './routes/admin.js';
 import { earlyAccessRoute } from './routes/earlyAccess.js';
 import { ordersRoute } from './routes/orders.js';
@@ -77,6 +78,7 @@ app.get('/api/health', (c) =>
 );
 
 app.route('/api/products', productsRoute);
+app.route('/api/account', accountRoute);
 app.route('/api/orders', ordersRoute);
 app.route('/api/webhooks', webhooksRoute);
 app.route('/api/shop', shopRoute);

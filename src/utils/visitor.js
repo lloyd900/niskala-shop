@@ -1,4 +1,7 @@
 // Alamat pengunjung, dan batas jumlah permintaan per alamat. Catatannya hilang saat server dijalankan ulang.
+import { createHash } from 'node:crypto';
+import { pool } from '../config/db.js';
+import { PublicError } from './input.js';
 import { isIPv6 } from 'node:net';
 import { env } from '../config/env.js';
 
@@ -58,7 +61,20 @@ export function limitVisits(max, minutes) {
     const address = clientAddress(c);
     const wait = visits.wait(address);
     if (wait) return c.json({ ok: false, error: `Terlalu banyak permintaan. Coba lagi ${wait} menit lagi` }, 429);
+    await sharedLimit(c.req.routePath, address, max, minutes);
     visits.add(address);
     return next();
   };
+}
+
+export async function sharedLimit(scope,address,max,minutes) {
+  const digest = createHash('sha256').update(scope+'|'+address).digest('hex');
+  const {rows} = await pool.query(`INSERT INTO request_limits(digest,hits,expires_at)
+    VALUES ($1,1,NOW()+$2::int*INTERVAL '1 minute')
+    ON CONFLICT(digest) DO UPDATE SET
+      hits=CASE WHEN request_limits.expires_at<=NOW() THEN 1 ELSE request_limits.hits+1 END,
+      expires_at=CASE WHEN request_limits.expires_at<=NOW() THEN excluded.expires_at ELSE request_limits.expires_at END
+    RETURNING hits`,[digest,minutes]);
+  if (rows[0].hits>max) throw new PublicError('Terlalu banyak percobaan. Coba lagi dalam '+minutes+' menit.',429);
+  if (rows[0].hits===1) await pool.query('DELETE FROM request_limits WHERE expires_at<=NOW()');
 }

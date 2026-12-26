@@ -68,13 +68,14 @@ export function Live(){
     if(accessState!=='ready'||(earlyAccessEnabled&&!member?.early_access))return
     load()
     loadContact()
-  },[accessState,earlyAccessEnabled,member?.early_access])
+  },[accessState,earlyAccessEnabled,member?.early_access,member?.role])
 
   function content(){
     if(page==='admin')return <LiveAdmin changed={()=>{if(!earlyAccessEnabled||member?.early_access){loadContact();load()}}}/>
     if(accessState==='loading')return <div className="narrow box" role="status">Memeriksa akses Early Access…</div>
     if(accessState==='error')return <div className="narrow box"><h2>Akses belum bisa dimuat</h2><p>{accessError}</p></div>
     if(page==='akun'||page==='daftar')return <Account register={page==='daftar'} onLogin={setMember}/>
+    if(page==='deposit')return <div className="narrow box"><h2>Belum tersedia</h2><p>Deposit mandiri belum dibuka. Kamu bisa melihat saldo dan riwayat di akun.</p><a className="btn mt-4" href="#akun">Buka akun</a></div>
     if(earlyAccessEnabled&&!member?.early_access){
       if(page==='early-access')return <EarlyAccess invite={id} onLogin={member=>{setMember(member);location.hash='beranda'}}/>
       return <div className="narrow box early-access">
@@ -107,7 +108,10 @@ export function Live(){
       <button className="btn" onClick={load}><RefreshCw size={17}/>Muat ulang</button></div>
     if(page==='cari')return <><h2>Cari produk</h2><ProductSearch shop={shop}/></>
     if(page==='beli'){
-      const product=shop.products.find(p=>p.id===id)
+      // Tautan lama tetap berlaku hanya jika mereknya tidak ambigu.
+      const oldSlug=id.slice(id.indexOf('-')+1).replace(/^google-gemini$/,'gemini')
+      const matches=shop.products.filter(p=>p.id.slice(p.id.indexOf('-')+1)===oldSlug)
+      const product=shop.products.find(p=>p.id===id)??(matches.length===1?matches[0]:undefined)
       return product?<LiveCheckout product={product} groups={shop.groups} testing={testing}/>:
         <div className="narrow box empty"><Info size={36}/><h2>Produk tidak tersedia</h2><p>Produk ini sedang gangguan atau sudah tidak dijual.</p><a className="btn" href="#beranda">Lihat produk lain</a></div>
     }

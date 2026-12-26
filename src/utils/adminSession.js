@@ -1,5 +1,7 @@
 // Login admin memakai ADMIN_API_TOKEN. Cookie-nya ditandatangani, jadi mengganti token langsung menutup semua sesi.
-import { createHmac } from 'node:crypto';
+import { legacyAllowed, teamActor } from './teamSession.js';
+import { pool } from '../config/db.js';
+import { createHmac, randomBytes } from 'node:crypto';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { env } from '../config/env.js';
 import { safeEqual } from './crypto.js';
@@ -29,11 +31,16 @@ export function tryAdminToken(c, token) {
   return { ok: false, status: 401, error: 'Token admin salah' };
 }
 
-const sign = (expires) => createHmac('sha256', env.adminApiToken).update(`admin.${expires}`).digest('hex');
+async function generation() {
+  const { rows } = await pool.query("SELECT value FROM settings WHERE key = 'admin_session_generation'");
+  return rows[0]?.value ?? "initial";
+}
 
-export function openAdminSession(c) {
+const sign = (expires, version) => createHmac('sha256', env.adminSessionSecret).update(`admin.${expires}.${version}.${env.adminApiToken}`).digest('hex');
+
+export async function openAdminSession(c) {
   const expires = Math.floor(Date.now() / 1000) + MAX_AGE;
-  setCookie(c, COOKIE, `${expires}.${sign(expires)}`, {
+  setCookie(c, COOKIE, `${expires}.${sign(expires, await generation())}`, {
     httpOnly: true,
     sameSite: 'Strict',
     secure: env.appBaseUrl.startsWith('https://'),
@@ -43,12 +50,19 @@ export function openAdminSession(c) {
   deleteCookie(c, COOKIE, { path: LEGACY_PATH });
 }
 
-export function closeAdminSession(c) {
+export async function closeAdminSession(c) {
+  await pool.query(
+    `INSERT INTO settings (key, value) VALUES ('admin_session_generation', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [randomBytes(32).toString('hex')]
+  );
   deleteCookie(c, COOKIE, { path: PATH });
   deleteCookie(c, COOKIE, { path: LEGACY_PATH });
 }
 
-export function hasAdminSession(c) {
+export async function hasAdminSession(c) {
+  const actor = await teamActor(c);
+  if (actor) return actor.role === 'owner';
   const [expires, signature] = String(getCookie(c, COOKIE) ?? '').split('.');
-  return isAdminReady() && Number(expires) > Date.now() / 1000 && safeEqual(signature, sign(expires));
+  return isAdminReady() && Number(expires) > Date.now() / 1000 && safeEqual(signature, sign(expires, await generation())) && await legacyAllowed();
 }

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
 
 const mode = (process.env.APP_MODE || 'development').toLowerCase();
 
@@ -11,6 +12,9 @@ export const env = {
   // Jumlah proxy di depan server, misalnya 2 bila memakai Cloudflare dan proxy hosting
   proxyHops: Math.max(1, Number(process.env.PROXY_HOPS) || 1),
   adminApiToken: process.env.ADMIN_API_TOKEN || '',
+  adminSessionSecret: process.env.ADMIN_SESSION_SECRET?.trim() || (mode === 'production' ? '' : randomBytes(32).toString('hex')),
+  customerSessionSecret: process.env.CUSTOMER_SESSION_SECRET?.trim() || (mode === 'production' ? '' : randomBytes(32).toString('hex')),
+  bootstrapOnly: mode === 'production',
   adminOnly: process.env.ADMIN_ONLY_MODE === 'true',
   earlyAccess: process.env.EARLY_ACCESS_MODE === 'true',
   databaseUrl: process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL || '',

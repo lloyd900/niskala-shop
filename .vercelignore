@@ -4,3 +4,5 @@
 node_modules/
 **/node_modules/
 .vercel/
+frontend/.checks/
+Recording 2026-12-26 130025.mp4

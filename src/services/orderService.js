@@ -1,4 +1,5 @@
 import { pool, withTransaction } from '../config/db.js';
+import { resellerDiscount, salePrice } from './teamControls.js';
 import { env } from '../config/env.js';
 import { generateRefId } from '../utils/crypto.js';
 import { PublicError, isEmail } from '../utils/input.js';
@@ -324,7 +325,9 @@ export async function createPrepaidOrder({ buyerSkuCode, customerNo, ownerHash, 
     if (product.supplier === PREMIUM && !isEmail(customerNo, 80)) {
       throw new PublicError('Isi email penerima yang benar');
     }
-    const sellPrice = Number(product.sell_price);
+    const hold = await client.query("SELECT 1 FROM settings WHERE key='order_pause' AND value='1'");
+    if (hold.rows.length) throw new PublicError('Pesanan baru dijeda untuk pemeliharaan. Invoice lama tetap dapat dibuka.', 503);
+    const sellPrice = salePrice(product,await resellerDiscount(client,userId));
     // Modal boleh naik selama margin minimum masih tersisa, dan tidak pernah di bawah modal katalog
     const maxCost = Math.max(Math.ceil(Number(product.base_price)), Math.floor(sellPrice - env.minMarginIdr));
     const isWallet = paymentMethod === 'wallet';

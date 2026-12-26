@@ -1,4 +1,4 @@
-import { BookOpen, Gamepad2, LayoutGrid, MonitorPlay, Smartphone, TicketPercent, Wallet, Zap, type LucideIcon } from 'lucide-react'
+import { Globe2, Tv, UsersRound, BookOpen, Gamepad2, LayoutGrid, MonitorPlay, Smartphone, TicketPercent, Wallet, Zap, type LucideIcon } from 'lucide-react'
 import { logoOf } from './logos'
 import home from './art/home.webp'
 import pulsa from './art/pulsa.webp'
@@ -7,11 +7,11 @@ import game from './art/game.webp'
 
 export const brand = 'Niskala Shop'
 export const rp = (n: number) => 'Rp' + n.toLocaleString('id-ID')
-export type Category = 'game'|'voucher'|'premium'|'ebook'|'pulsa'|'pln'|'emoney'|'lainnya'
+export type Category = 'game'|'voucher'|'premium'|'ebook'|'pulsa'|'pln'|'emoney'|'lainnya'|'international'|'tv'|'social'
 export type Group = {id:Category, name:string, icon:LucideIcon, desc:string}
 export const groups:Group[] = [
   {id:'game', name:'Top Up Game', icon:Gamepad2, desc:'Pilih game favoritmu, lalu tentukan jumlah item yang ingin diisi.'},
-  {id:'voucher', name:'Voucher & Aplikasi', icon:TicketPercent, desc:'Voucher digital untuk aplikasi, film, dan hiburan favoritmu.'},
+  {id:'voucher', name:'Voucher & Hadiah', icon:TicketPercent, desc:'Voucher digital untuk aplikasi, film, dan hiburan favoritmu.'},
   {id:'pulsa', name:'Pulsa & Paket Data', icon:Smartphone, desc:'Isi ulang pulsa atau pilih paket data sesuai operator selulermu.'},
   {id:'pln', name:'Token PLN', icon:Zap, desc:'Beli token listrik prabayar dengan nomor meter atau ID pelanggan.'}
 ]
@@ -19,7 +19,10 @@ export const groups:Group[] = [
 export const moreGroups:Group[] = [
   {id:'premium', name:'Aplikasi Premium', icon:MonitorPlay, desc:'Paket aplikasi berlangganan. Data akun muncul di invoice setelah pembayaran diterima.'},
   {id:'ebook', name:'E-Book', icon:BookOpen, desc:'Buku digital. Isi pesanan muncul di invoice setelah pembayaran diterima.'},
-  {id:'emoney', name:'E-Wallet', icon:Wallet, desc:'Isi saldo dompet digital atau uang elektronikmu.'},
+  {id:'emoney', name:'E-Wallet & Kartu', icon:Wallet, desc:'Isi saldo dompet digital atau uang elektronikmu.'},
+  {id:'social',name:'Aplikasi Sosial',icon:UsersRound,desc:'Koin dan kredit aplikasi sosial.'},
+  {id:'international',name:'Pulsa Internasional',icon:Globe2,desc:'Pilih operator sesuai negara tujuan.'},
+  {id:'tv',name:'TV Berlangganan',icon:Tv,desc:'Paket dan isi ulang layanan televisi.'},
   {id:'lainnya', name:'Lainnya', icon:LayoutGrid, desc:'Produk digital lain yang tersedia di toko.'}
 ]
 export type Sku = {code:string, name:string, category:string, price:number, available:boolean, note?:string}
@@ -86,10 +89,11 @@ export function Art({source='home', rect, className=''}:{
   }}/>
 }
 export function Cover({product:p}:{product:Product}){
-  const {key,src,edition,wordmark,portrait}=logoOf(p.brand??p.name)
+  const brand=p.brand??p.name
+  const {key,src,edition,wordmark,portrait}=logoOf(p.group==='pulsa'&&/^smart$/i.test(brand)?'smartfren':brand)
   const Icon=[...groups,...moreGroups].find(g=>g.id===p.group)!.icon
   return <span aria-hidden="true" data-brand={key} className={'brand-art '+(wordmark?'wordmark':portrait?'portrait':'')}>
-    {src&&key!=='ebook'?<img src={src} decoding="async" alt=""/>:
+    {src?<img src={src} decoding="async" loading="lazy" alt=""/>:
       <span className="brand-type"><Icon size={32}/>{key!=='ebook'&&p.name}</span>}
     {edition&&<span className="edition">{edition}</span>}
   </span>

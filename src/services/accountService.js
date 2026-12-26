@@ -40,7 +40,7 @@ export async function accountPasswordMatches(password, stored) {
 }
 
 export const canAccessEarlyAccess = (account) =>
-  Boolean(account?.early_access || ['admin', 'mod', 'owner', 'developer'].includes(account?.role));
+  account?.early_access === true;
 
 const accountView = (row) => ({
   id: Number(row.id),
@@ -62,7 +62,7 @@ const adminView = () => ({
 });
 
 function sessionSignature(id, expires, version) {
-  return createHmac('sha256', env.adminApiToken)
+  return createHmac('sha256', env.customerSessionSecret)
     .update(`account.${id}.${expires}.${version}`)
     .digest('hex');
 }
@@ -79,10 +79,22 @@ export function openAccountSession(c, row) {
   });
 }
 
-export const closeAccountSession = (c) => deleteCookie(c, COOKIE, { path: '/api' });
+export async function closeAccountSession(c) {
+  const member = await readMemberSession(c);
+  if (member) {
+    await pool.query('UPDATE users SET session_version = session_version + 1 WHERE id = $1 AND session_version = $2',
+      [member.id, member.session_version]);
+  }
+  deleteCookie(c, COOKIE, { path: '/api' });
+}
 
 export async function readAccountSession(c) {
-  if (hasAdminSession(c)) return adminView();
+  if (await hasAdminSession(c)) return adminView();
+  const member = await readMemberSession(c);
+  return member ? accountView(member) : null;
+}
+
+async function readMemberSession(c) {
   if (!isAdminReady()) return null;
   const [idText, expiresText, versionText, signature] = String(getCookie(c, COOKIE) || '').split('.');
   const id = Number(idText);
@@ -96,7 +108,7 @@ export async function readAccountSession(c) {
      FROM users WHERE id = $1 AND session_version = $2`,
     [id, version]
   );
-  return rows[0] ? accountView(rows[0]) : null;
+  return rows[0] ?? null;
 }
 
 export async function currentAccount(c) {
@@ -153,6 +165,9 @@ export async function loginAccount(c, { email, password }, { requireEarlyAccess 
     wrong.add(address);
     throw new PublicError('Email atau kata sandi salah', 401);
   }
+  if ((await pool.query('SELECT 1 FROM team_members WHERE user_id=$1',[account.id])).rows.length) {
+    throw new PublicError('Gunakan login tim dengan password di #admin.',403);
+  }
   if (requireEarlyAccess && !canAccessEarlyAccess(account)) {
     throw new PublicError('Akun ini belum mendapat akses Early Access', 403);
   }
@@ -182,11 +197,11 @@ export async function changeAccountEmail(c, { currentPassword, email }) {
   try {
     const { rows } = await pool.query(
       `UPDATE users SET email = $1
-       WHERE id = $2
+       WHERE id = $2 AND NOT EXISTS (SELECT 1 FROM team_members WHERE user_id=$2)
        RETURNING id, name, email, phone, role, early_access`,
       [normalized, account.id]
     );
-    if (!rows.length) throw new PublicError('Akun tidak ditemukan', 404);
+    if (!rows.length) throw new PublicError('Email akun tim dilindungi', 403);
     return accountView(rows[0]);
   } catch (error) {
     if (error.code === '23505') throw new PublicError('Email tersebut sudah digunakan', 409);
@@ -206,10 +221,11 @@ export async function changeAccountPassword(c, { currentPassword, newPassword })
   const encodedPassword = await hashAccountPassword(newPassword);
   const { rows } = await pool.query(
     `UPDATE users SET password_hash = $1, session_version = session_version + 1
-     WHERE id = $2
+     WHERE id = $2 AND NOT EXISTS (SELECT 1 FROM team_members WHERE user_id=$2)
      RETURNING id, name, email, phone, role, early_access, session_version`,
     [encodedPassword, account.id]
   );
+  if (!rows.length) throw new PublicError('Kelola kredensial melalui akun tim',403);
   openAccountSession(c, rows[0]);
   return accountView(rows[0]);
 }

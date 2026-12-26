@@ -169,7 +169,7 @@ beforeEach(async () => {
   supplier.catalog = { prepaid: [], game: [] };
   Object.assign(gateway, { calls: [], bills: new Map(), before: null, after: null, busy: 0, buyerPaysFee: false });
   Object.assign(premiumkita, { products: [], orders: [], calls: [], order: {}, before: null, after: null, busy: 0 });
-  await db.exec('TRUNCATE settings, refund_targets, order_resolutions, payments, wallet_mutations, transactions, webhook_logs, early_access_accounts, early_access_invites RESTART IDENTITY; UPDATE wallets SET balance = 250000');
+  await db.exec('TRUNCATE team_members, team_sessions, team_events, team_refunds, request_limits, settings, refund_targets, order_resolutions, payments, wallet_mutations, transactions, webhook_logs, early_access_accounts, early_access_invites RESTART IDENTITY; UPDATE wallets SET balance = 250000');
   await db.exec("DELETE FROM users WHERE email <> 'demo@ppob.local'");
 });
 after(async () => {

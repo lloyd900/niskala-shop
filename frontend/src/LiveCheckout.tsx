@@ -23,6 +23,9 @@ const fields:Record<Category,Field>={
   game:{label:'ID Player',placeholder:'ID Player',...free,intro:'Masukkan ID pemain, pilih nominal, lalu periksa detail akun sebelum melanjutkan.'},
   voucher:{label:'Nomor HP atau ID tujuan',placeholder:'Sesuai keterangan produk',...free,intro:'Pilih nominal, lalu isi tujuan sesuai keterangan produk. Kode muncul di invoice setelah pembayaran diterima.'},
   emoney:{label:'Nomor HP atau nomor kartu',placeholder:'Nomor yang terdaftar',pattern:'[0-9]{8,20}',title:'8–20 angka',digits:true,intro:'Masukkan nomor yang terdaftar di dompet digital atau nomor kartu uang elektronikmu.'},
+  social:{label:'ID akun',placeholder:'ID akun aplikasi',...free,intro:'Gunakan ID akun sesuai petunjuk aplikasi.'},
+  tv:{label:'Nomor pelanggan TV',placeholder:'ID pelanggan atau nomor dekoder',...free,intro:'Periksa layanan dan nomor pelanggan pada dekoder atau kartu TV.'},
+  international:{label:'Nomor tujuan',placeholder:'Sesuai format operator',pattern:'[+]?[0-9]{6,18}',intro:'Pilih operator dan periksa kode negara serta format nomor pada paket.'},
   lainnya:{label:'Nomor tujuan',placeholder:'Sesuai keterangan produk',...free,intro:'Pilih produk, lalu isi tujuan sesuai keterangannya.'},
 }
 /** Nomor yang ditempel dari kontak sering memakai +62, spasi atau tanda hubung. */
@@ -33,7 +36,8 @@ function clean(value:string,group:Category){
 }
 
 export function LiveCheckout({product:p,groups,testing}:{product:Product,groups:Group[],testing:boolean}){
-  const field=fields[p.group]
+  const specificTarget=p.group==='premium'&&/^(getcontact|telegram|likee|meitu|tiktok|vision|resso|rcti|warp|avira|hma|wink|beautyplus)/i.test(p.brand||'')
+  const field=specificTarget?{...fields.lainnya,label:'Nomor atau ID akun',intro:'Ikuti petunjuk paket untuk nomor, email, atau ID tujuan. Jangan masukkan kata sandi atau OTP.'}:fields[p.group]
   const premium=p.group==='premium'
   const ebook=p.group==='ebook'
   const choose=premium?'paket':ebook?'e-book':'nominal'
@@ -132,7 +136,7 @@ export function LiveCheckout({product:p,groups,testing}:{product:Product,groups:
             </button>)}</div>
           {!shown.length&&<p>Pilihan tidak ditemukan.</p>}
           {sku?.note&&<p className="notice"><Info size={18}/><span className="note">{sku.note}</span></p>}
-          {premium&&<p className="notice"><Info size={18}/><span>Paket 1 bulan bisa aktif 15 sampai 30 hari menurut ketentuan penyedia. Sebagian paket dikerjakan admin, jadi tidak selalu langsung terkirim.</span></p>}
+          {premium&&!specificTarget&&<p className="notice"><Info size={18}/><span>Paket 1 bulan bisa aktif 15 sampai 30 hari menurut ketentuan penyedia. Sebagian paket dikerjakan admin, jadi tidak selalu langsung terkirim.</span></p>}
         </section>
         <section>
           <h3>Metode Pembayaran</h3>

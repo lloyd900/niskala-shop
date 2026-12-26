@@ -5,7 +5,7 @@
   "buildCommand": "npm --prefix frontend run build",
   "functions": {
     "src/app.js": {
-      "includeFiles": "public/desain/index.html"
+      "includeFiles": "public/desain/**"
     }
   }
 }

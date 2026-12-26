@@ -4,6 +4,7 @@ node_modules/
 .vercel/
 *.log
 .sandbox-data/
+Recording 2026-12-26 130025.mp4
 *.dump
 frontend/.checks/
 frontend/dist/

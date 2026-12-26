@@ -238,3 +238,10 @@ test('footer hanya menampilkan kontak publik yang valid dari admin', async () =>
   await as('/footer', {email:'  '});
   assert.deepEqual((await shop()).footer, {});
 });
+
+test('logout admin mencabut cookie lama di server', async () => {
+  const as = await login();
+  assert.equal((await as('/logout', {})).status, 200);
+  assert.equal((await as('/dashboard')).status, 401);
+  assert.equal((await (await login())('/dashboard')).status, 200);
+});

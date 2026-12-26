@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(254) UNIQUE NOT NULL,
   phone VARCHAR(30),
-  role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'reseller', 'admin', 'mod', 'owner', 'developer')),
+  role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'reseller', 'admin', 'mod', 'owner', 'developer', 'finance')),
   password_hash VARCHAR(160),
   early_access BOOLEAN NOT NULL DEFAULT FALSE,
   session_version INTEGER NOT NULL DEFAULT 0,
@@ -21,7 +21,7 @@ ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 UPDATE users SET role = 'user' WHERE role = 'member';
 ALTER TABLE users ALTER COLUMN role SET DEFAULT 'user';
 ALTER TABLE users ADD CONSTRAINT users_role_check
-  CHECK (role IN ('user', 'reseller', 'admin', 'mod', 'owner', 'developer'));
+  CHECK (role IN ('user', 'reseller', 'admin', 'mod', 'owner', 'developer', 'finance'));
 
 CREATE TABLE IF NOT EXISTS wallets (
   user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -224,10 +224,54 @@ INSERT INTO users (name, email, password_hash, role, early_access)
 SELECT LEFT(SPLIT_PART(email, '@', 1), 120), email, password_hash, 'user', TRUE
 FROM early_access_accounts
 WHERE email IS NOT NULL AND password_hash IS NOT NULL
-ON CONFLICT (email) DO UPDATE SET
-  password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash),
-  early_access = TRUE;
+ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO wallets (user_id)
 SELECT id FROM users
 ON CONFLICT (user_id) DO NOTHING;
+
+-- Niskala team access
+
+CREATE TABLE IF NOT EXISTS team_members (
+ user_id BIGINT PRIMARY KEY REFERENCES users(id),
+ role VARCHAR(20) NOT NULL CHECK (role IN ('owner','admin','mod','developer','finance')),
+ invite_hash TEXT, expires_at TIMESTAMPTZ,
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE team_members DROP COLUMN IF EXISTS secret;
+ALTER TABLE team_members DROP COLUMN IF EXISTS last_step;
+ALTER TABLE team_members DROP COLUMN IF EXISTS recovery_hash;
+CREATE UNIQUE INDEX IF NOT EXISTS team_one_owner ON team_members(role) WHERE role='owner';
+CREATE TABLE IF NOT EXISTS team_sessions (
+ digest TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES team_members(user_id) ON DELETE CASCADE,
+ version INTEGER NOT NULL, expires_at TIMESTAMPTZ NOT NULL, touched TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS team_session_user ON team_sessions(user_id);
+CREATE TABLE IF NOT EXISTS team_events (
+ id BIGSERIAL PRIMARY KEY, actor BIGINT, role VARCHAR(20) NOT NULL, action TEXT NOT NULL,
+ target TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS team_refunds (
+ id BIGSERIAL PRIMARY KEY, ref_id VARCHAR(80) NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0),
+ note TEXT NOT NULL, requester BIGINT NOT NULL, reviewer BIGINT, decision TEXT CHECK (decision IN ('approved','rejected')),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), decided_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS team_one_pending ON team_refunds(ref_id) WHERE decision IS NULL;
+CREATE TABLE IF NOT EXISTS request_limits (
+ digest TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS request_limit_expiry ON request_limits(expires_at);
+
+CREATE TABLE IF NOT EXISTS team_adjustments (
+  id BIGSERIAL PRIMARY KEY,
+  customer BIGINT NOT NULL REFERENCES users(id),
+  requester BIGINT NOT NULL,
+  reviewer BIGINT,
+  delta INTEGER NOT NULL CHECK (delta<>0),
+  balance_before NUMERIC(14,2) NOT NULL,
+  note TEXT NOT NULL,
+  decision TEXT CHECK (decision IN ('approved','rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  decided_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS team_one_adjustment ON team_adjustments(customer) WHERE decision IS NULL;

@@ -77,15 +77,16 @@ export async function dropSettledTarget(client, refId) {
 }
 
 /** Admin menyetujui pengembalian untuk pesanan yang tercatat berhasil, misalnya akun bermasalah selama garansi. */
-export async function approveRefund({ ref_id: refId, amount, note }) {
+export async function approveRefund({ ref_id: refId, amount, note }, db = pool, reviewed = false) {
   const reason = readNote(note);
   if (!Number.isInteger(amount) || amount < 1) throw new PublicError('Isi jumlah pengembalian dalam angka bulat');
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `UPDATE transactions SET refund_amount = $2, review_note = $3, review_at = NOW(), updated_at = NOW()
      WHERE ref_id = $1 AND status = 'success' AND payment_method = 'direct' AND paid_at IS NOT NULL
        AND review_at IS NULL AND sell_price >= $2
+       AND ($4 OR NOT EXISTS(SELECT 1 FROM team_refunds WHERE ref_id=$1 AND decision IS NULL))
      RETURNING ref_id`,
-    [String(refId ?? ''), amount, reason]
+    [String(refId ?? ''), amount, reason, reviewed]
   );
   if (!rows.length) throw new PublicError('Belum bisa disetujui. Jumlahnya melebihi pembayaran, atau pesanan ini sudah ada di daftar');
 }

@@ -5,6 +5,7 @@ import { admin, socials, type EarlyAccessAdmin, type FooterData, ApiError, type 
 import { rp } from './catalog'
 import { wib } from './LiveInvoice'
 import { Issues } from './LiveIssues'
+import { TeamGate } from './Team'
 import { Orders } from './LiveOrders'
 import { useTask } from './PayForm'
 
@@ -297,6 +298,11 @@ function Products({version,changed}:{version:number,changed:()=>void}){
 }
 
 export function LiveAdmin({changed}:{changed:()=>void}){
+  return <TeamGate legacy={<StoreAdmin changed={changed}/>} store={<StoreAdmin changed={changed} team/>}
+    products={<Products version={0} changed={changed}/>}/>
+}
+
+function StoreAdmin({changed,team=false}:{changed:()=>void,team?:boolean}){
   const [data,setData]=useState<Dashboard|null>(null)
   const [error,setError]=useState<ApiError|null>(null)
   const [version,setVersion]=useState(0)
@@ -306,14 +312,14 @@ export function LiveAdmin({changed}:{changed:()=>void}){
     catch(e){setData(null);setError(e as ApiError)}
   }
   useEffect(()=>{load()},[])
-  if(error?.status===401)return <Login enter={load}/>
+  if(error?.status===401)return team?<p>Sesi berakhir. Muat ulang halaman.</p>:<Login enter={load}/>
   if(error)return <div className="narrow box"><h2>Dashboard belum bisa dibuka</h2><p>{error.message}</p><button className="btn mt-5" onClick={load}><RefreshCw size={17}/>Coba lagi</button></div>
   if(!data)return <div className="narrow box" role="status">Memuat dashboard…</div>
   // Toko di tab yang sama ikut memakai harga dan kontak terbaru
   const refresh=async()=>{setData(await admin.dashboard());changed()}
   return <>
     <div className="between mb-6"><div><h2>Dashboard Admin</h2>{data.mode!=='production'&&<p>Mode uji. Pembayaran memakai sandbox MeldaPay, dan tidak ada produk sungguhan yang dikirim.</p>}</div>
-      <button className="soft" onClick={()=>admin.logout().finally(load)}><LogOut size={17}/>Keluar</button></div>
+      {!team&&<button className="soft" onClick={()=>admin.logout().finally(load)}><LogOut size={17}/>Keluar</button>}</div>
     {!data.payment_ready&&<p className="notice alert mb-6"><span>Pembayaran belum aktif. Isi MELDAPAY_API_KEY di server dengan {data.mode==='production'?'kunci asli MeldaPay':'kunci uji MeldaPay (SBX_)'}.</span></p>}
     {data.payment_ready&&data.payment_error&&<p className="notice alert mb-6"><span>Tagihan terakhir gagal dibuat. {data.payment_error}</span></p>}
     <Issues key={issues}/>
@@ -325,7 +331,7 @@ export function LiveAdmin({changed}:{changed:()=>void}){
     <ChatCard data={data} saved={d=>{setData(d);changed()}}/>
     <FooterCard data={data} saved={d=>{setData(d);changed()}}/>
     <EarlyAccessCard enabled={data.early_access_enabled}/>
-    <Orders approved={()=>setIssues(n=>n+1)}/>
+    {!team&&<Orders approved={()=>setIssues(n=>n+1)}/>}
     <Products version={version} changed={()=>{refresh().catch(()=>{})}}/>
   </>
 }

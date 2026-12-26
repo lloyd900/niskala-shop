@@ -1,4 +1,6 @@
+import { catalogGroup, categoryLabels } from '../utils/catalog.js';
 import { pool, withTransaction } from '../config/db.js';
+import { salePrice } from './teamControls.js';
 import { env } from '../config/env.js';
 import { getVipaymentGameServices, getVipaymentPrepaidServices } from './vipayment.js';
 
@@ -24,24 +26,11 @@ export async function syncProductsFromVipayment() {
     if (!(basePrice > 0)) continue;
     const isGame = Boolean(item.game);
     const brand = String(isGame ? item.game || 'Game Lainnya' : item.brand || 'Lainnya').slice(0, 80);
-    const sourceText = `${brand} ${item.name || ''}`;
-    let category = isGame ? 'Game' : String(item.category || 'Umum').slice(0, 80);
-    if (!isGame) {
-      if (/E-?Book/i.test(sourceText)) category = 'E-Book';
-      else if (/Aplikasi Premium|Bstation|Alight Motion|Canva|CapCut|Amazon Prime|Netflix|Spotify|YouTube|Prime Video|Disney|ChatGPT|Adobe|Grammarly|Viu|Wetv|Vidio|Viki|Zoom|Duolingo|Loklok|IQIYI|Picsart|HBO|Wink/i.test(sourceText)) category = 'Aplikasi Premium';
-      else if (/Google Play|Steam Wallet|Garena.*(Shell|Voucher)|Alfamart|Point Blank|Megaxus|Zepetto|PlayStation|PSN|Razer Gold|Voucher/i.test(sourceText)) category = 'Voucher';
-      else if (/Telkomsel|XL\b|Indosat|Axis|Smartfren|By\.?U|Tri\b|Pulsa|Paket Data/i.test(sourceText)) category = 'Pulsa';
-      else if (/Go ?Pay|OVO|DANA|Link ?Aja|Shopee ?Pay/i.test(sourceText)) category = 'E-Money';
-    }
-    if (isGame) {
-      if (/Aplikasi Premium|Bstation|Alight Motion|Canva|CapCut|Amazon Prime|Netflix|Spotify|YouTube|Prime Video|Disney|ChatGPT|Adobe|Grammarly|Viu|Wetv|Vidio|Viki|Zoom|Duolingo|Loklok|IQIYI|Picsart|HBO|Wink/i.test(sourceText)) {
-         category = 'Aplikasi Premium';
-      } else if (/Google Play|Roblox.*Voucher|Voucher|Steam Wallet|Garena.*(Shell|Voucher)|Alfamart|Point Blank|Megaxus|Zepetto|PlayStation|PSN|Razer Gold/i.test(sourceText)) {
-         category = 'Voucher';
-      } else if (/Telkomsel|XL\b|Indosat|Axis|Smartfren|By\.?U|Pulsa|Paket Data/i.test(sourceText)) {
-         category = 'Pulsa';
-      }
-    }
+    const original = isGame ? 'Game' : String(item.category || 'Umum').slice(0,80);
+    const group = catalogGroup({brand,category:original});
+    const category = group==='lainnya' ? (isGame ? 'Lainnya' : original)
+      : group==='pulsa' && !isGame && /pulsa|data|sms|masa aktif|voucher/i.test(original)
+        ? original : categoryLabels[group];
     const regionMatch = isGame ? brand.match(/\(([^)]+)\)$/) : null;
     const region = regionMatch ? regionMatch[1].trim() : '';
     const productName = isGame && region
@@ -119,7 +108,7 @@ export async function syncProductsFromVipayment() {
   };
 }
 
-export async function listActiveProducts({ type, category, search, offset = 0 } = {}) {
+export async function listActiveProducts({ type, category, search, offset = 0 } = {},discount=0) {
   const conditions = ["supplier IN ('vipayment','premiumkita')", "product_type = 'prepaid'", 'shop_active'];
   const params = [];
 
@@ -139,7 +128,7 @@ export async function listActiveProducts({ type, category, search, offset = 0 } 
 
   const sql = `
     SELECT buyer_sku_code, product_name, category, brand, product_type,
-           sell_price, description,
+           sell_price, base_price, description,
            buyer_product_status AND seller_product_status AS available
     FROM products
     WHERE ${conditions.join(' AND ')}
@@ -147,5 +136,5 @@ export async function listActiveProducts({ type, category, search, offset = 0 } 
     LIMIT 250 OFFSET $${params.length}
   `;
   const { rows } = await pool.query(sql, params);
-  return rows;
+  return rows.map(({base_price,...item}) => discount ? {...item,sell_price:String(salePrice({base_price,...item},discount))} : item);
 }

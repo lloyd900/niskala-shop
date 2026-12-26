@@ -69,3 +69,21 @@ test('akun baru dapat login, mengatur profil, melihat riwayat, dan menghubungkan
     headers: { cookie: updatedCookie },
   })).status, 200);
 });
+
+
+test('label peran dan sesi pelanggan tidak cukup untuk akses tim', async () => {
+  const registration = await app.request('/api/account/register', post({
+    name: 'Akun Staf', email: 'staff@example.test', password: 'TestStaff123!', role: 'owner', early_access: true,
+  }));
+  const cookie = registration.headers.get('set-cookie').split(';')[0];
+  const member = (await registration.json()).data;
+  assert.equal(member.role, 'user');
+  for(const role of ['admin','mod','finance','developer','owner','reseller','user']) {
+    await query('UPDATE users SET role=$1,early_access=TRUE WHERE id=$2',[role,member.id]);
+    for(const path of ['admin/dashboard','admin/products','admin/orders','team/users']) {
+      assert.equal((await app.request('/api/'+path,{headers:{cookie}})).status,401);
+    }
+  }
+  assert.equal((await app.request('/api/account/logout',post({},cookie))).status,200);
+  assert.equal((await app.request('/api/account/me',{headers:{cookie}})).status,401);
+});

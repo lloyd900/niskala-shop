@@ -1,35 +1,15 @@
 // Mengubah daftar SKU dari API menjadi kartu produk per merek.
-import { groups, moreGroups, type Category, type Product, type Shop, type Sku } from './catalog'
+import { groups, moreGroups, type Product, type Shop, type Sku } from './catalog'
 import { getProducts, type ApiProduct } from './api'
 
 // Batas halaman GET /api/products. Lihat listActiveProducts di src/services/productService.js.
 const LIMIT=250
 const PAGE_CONCURRENCY=4
 
-const rules:[RegExp,Category][]=[
-  [/^aplikasi premium$/i,'premium'],
-  [/^e-?book$/i,'ebook'],
-  [/voucher|streaming|\btv\b/i,'voucher'],
-  [/pulsa|data|sms|masa aktif|perdana|esim|roaming/i,'pulsa'],
-  [/pln/i,'pln'],
-  [/e-?money|e-?wallet/i,'emoney'],
-  [/game/i,'game'],
-]
-const premiumBrands=/alight motion|bstation|canva|capcut|amazon prime|netflix|spotify|youtube|prime video|disney|chatgpt|adobe|grammarly|viu|wetv|vidio|viki|zoom|duolingo|loklok|iqiyi|picsart|hbo|max vpn|crunchyroll/i
-const voucherBrands=/google play|voucher|steam wallet|garena.*(shell|voucher)|alfamart|point blank|megaxus|zepetto|playstation|psn|razer gold/i
-const pulsaBrands=/^telkomsel|^xl\b|^indosat|^axis|^smartfren|^by\.?u|^tri\b|pulsa|paket data/i
-const emoneyBrands=/go ?pay|ovo|dana|link ?aja|shopee ?pay/i
+import { catalogGroup as groupOf } from '../../src/utils/catalog.js'
 type Listing=Pick<ApiProduct,'product_type'|'category'|'brand'>
-const groupOf=(p:Listing):Category=>{
-  const text=`${p.category} ${p.brand}`
-  if(premiumBrands.test(text))return 'premium'
-  if(voucherBrands.test(text))return 'voucher'
-  if(pulsaBrands.test(text))return 'pulsa'
-  if(emoneyBrands.test(text))return 'emoney'
-  if(/mobile legends?|free fire|pubg|call of duty|arena of valor|genshin|honor of kings|valorant|roblox|honkai/i.test(text))return 'game'
-  return rules.find(([r])=>r.test(text))?.[1]??'lainnya'
-}
-export const productId=(p:Listing)=>groupOf(p)+'-'+p.brand.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+const canonical=(brand:string)=>brand.trim().replace(/^google gemini$/i,'Gemini')
+export const productId=(p:Listing)=>groupOf(p)+'-'+canonical(p.brand).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 
 function toSku(p:ApiProduct):Sku{
   const note=p.description?.trim()
@@ -39,6 +19,9 @@ function toSku(p:ApiProduct):Sku{
 
 function displayBrandName(brand:string):string{
   const text=brand.trim()
+  if(/\b(joki|vilog|promo|slow|membership)\b/i.test(text))return text
+  if(/^pubgm\b/i.test(text))return text.replace(/^pubgm/i,'PUBG Mobile')
+  if(/^gemini$/i.test(text))return 'Google Gemini'
   if(/^tri\b/i.test(text)) return 'Tri'
   if(/^go ?pay$/i.test(text)) return 'GoPay'
   if(/^dana$/i.test(text)) return 'DANA'
@@ -88,15 +71,15 @@ function toProducts(rows:ApiProduct[]):Product[]{
     let card=cards.get(id)
     if(!card){
       const group=groupOf(row)
-      const name=displayBrandName(row.brand)
-      const mlbb=/^mobile legends?\b/i.test(row.brand)
+      const name=displayBrandName(canonical(row.brand))
+      const mlbb=group==='game'&&/^mobile legends?\b/i.test(row.brand)
       const art=mlbb?'mlbb':/^google play\b/i.test(row.brand)?'play':undefined
-      card={id,group,name,brand:row.brand,art,zone:mlbb,skus:[]}
+      card={id,group,name,brand:canonical(row.brand),art,zone:mlbb,skus:[]}
       cards.set(id,card)
     }
     card.skus!.push(toSku(row))
   }
-  return [...cards.values()]
+  return [...cards.values()].sort((a,b)=>Number(b.skus!.some(s=>s.available))-Number(a.skus!.some(s=>s.available))||a.name.localeCompare(b.name,'id'))
 }
 
 export function createShop(rows:ApiProduct[]):Shop{

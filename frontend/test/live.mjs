@@ -2,7 +2,7 @@
 // Chrome tidak bisa membuka alamat luar, jadi tes ini tidak pernah membuat transaksi sungguhan.
 import { after, afterEach, before, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync,readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { serve } from '@hono/node-server'
 import { chromium } from 'playwright-core'
@@ -105,13 +105,19 @@ const recheck=b=>b.press('Cek status')
 const orders=async()=>(await query('SELECT * FROM transactions ORDER BY id')).rows
 const allowCheck=()=>query(`UPDATE payments SET checked_at = NOW() - INTERVAL '11 seconds'`)
 const pay=async ref=>paidWebhook((await bills(ref)).at(-1))
+// Lewat cabang pemasok tiruan test/support/shop.js. Mode development selalu mengirim kode contoh.
+function mockSupplierOrders(){
+  env.mode='production'
+  env.meldapay.apiKey='kunci-asli-uji'
+}
 
 test('prabayar: dari katalog API sampai SN, status di URL diabaikan',async()=>{
+  mockSupplierOrders()
   const b=await buyer()
   await b.go('beranda')
   await b.page.locator('.product[href="#beli/pulsa-telkomsel"]').waitFor()
   await b.shot('beranda')
-  assert.equal(await b.page.locator('.product[href="#beli/pulsa-indosat"]').count(),0,'produk gangguan tampil')
+  await b.page.locator('.product[href="#beli/pulsa-indosat"]').getByText('Stok habis / tidak tersedia').waitFor()
   assert.equal(await b.page.getByText(/^(Demo|Demo staf|Masuk|Akun)$|simulasi/i).count(),0,'fitur simulasi terlihat')
   await pickPulsa(b)
   assert.equal(await b.page.getByLabel('Nomor HP',{exact:true}).inputValue(),'081200000000')
@@ -126,7 +132,7 @@ test('prabayar: dari katalog API sampai SN, status di URL diabaikan',async()=>{
   const file=await saved
   assert.match(file.suggestedFilename(),/^QRIS-PRE-.+\.png$/)
   await file.saveAs(shots+'live-qr-tersimpan.png')
-  assert.equal(await b.page.getByRole('link',{name:'Simulasikan pembayaran uji'}).getAttribute('href'),'https://meldapay.com/payment/SBX-INV-0001')
+  assert.equal(await b.page.getByRole('link',{name:'Simulasikan pembayaran uji'}).count(),0)
   const [order]=await orders()
   assert.equal(b.page.url(),`${origin}/#invoice/${order.ref_id}`)
   await b.shot('menunggu')
@@ -156,6 +162,7 @@ test('tagihan kedaluwarsa: peringatan muncul, tagihan baru hanya setelah yang la
   await pickPulsa(b)
   await b.press('Bayar Rp21.000')
   await atQr(b)
+  assert.equal(await b.page.getByRole('link',{name:'Simulasikan pembayaran uji'}).getAttribute('href'),'https://meldapay.com/payment/SBX-INV-0001')
   const [{ref_id:ref}]=await orders()
   await query(`UPDATE payments SET expires_at = NOW() - INTERVAL '1 minute'`)
   await recheck(b)
@@ -196,6 +203,7 @@ test('pembayaran belum tersedia: pesanan tersimpan dan bisa dibayar kemudian',as
 })
 
 test('pesanan gagal setelah dibayar meminta pengembalian dana, bukan bayar ulang',async()=>{
+  mockSupplierOrders()
   const b=await buyer()
   await pickPulsa(b)
   await b.press('Bayar Rp21.000')
@@ -230,7 +238,7 @@ test('harga naik dan produk hilang saat memesan',async()=>{
   await c.see('Produk prabayar tidak ditemukan atau sedang gangguan')
   assert.equal((await orders()).length,1)
   await c.page.locator('dialog').waitFor({state:'detached'})
-  assert.equal(await c.page.getByRole('button',{name:/Pulsa Telkomsel 20\.000/}).count(),0,'produk hilang masih bisa dipilih')
+  assert.ok(await c.page.getByRole('button',{name:/Pulsa Telkomsel 20\.000/}).isDisabled())
 })
 
 test('klik ganda dan koneksi putus tetap satu pesanan dan satu tagihan',async()=>{
@@ -257,21 +265,26 @@ test('katalog kosong, katalog gagal dimuat, dan produk tidak dikenal',async()=>{
   await b.go('beli/pulsa-tidakada')
   await b.title('Produk tidak tersedia')
 
-  const active=(await query('SELECT buyer_sku_code FROM products WHERE buyer_product_status')).rows.map(r=>r.buyer_sku_code)
-  await query('UPDATE products SET buyer_product_status=FALSE')
-  const c=await buyer(HP)
-  await c.go('beranda')
-  await c.title('Belum ada produk')
-  await c.shot('hp-kosong')
-  await query('UPDATE products SET buyer_product_status=TRUE WHERE buyer_sku_code=ANY($1)',[active])
+  const active=(await query('SELECT buyer_sku_code FROM products WHERE shop_active')).rows.map(r=>r.buyer_sku_code)
+  await query('UPDATE products SET shop_active=FALSE')
+  try{
+    const c=await buyer(HP)
+    await c.go('beranda')
+    await c.title('Belum ada produk')
+    await c.shot('hp-kosong')
+  }finally{
+    await query('UPDATE products SET shop_active=TRUE WHERE buyer_sku_code=ANY($1)',[active])
+  }
 })
 
-test('fitur tanpa backend tidak bisa dibuka dari alamat langsung',async()=>{
+test('login dan registrasi dapat dibuka, deposit belum tersedia',async()=>{
   const b=await buyer()
-  for(const page of ['akun','daftar','deposit']){
-    await b.go(page)
-    await b.title('Belum tersedia')
-  }
+  await b.go('akun')
+  await b.title('Masuk ke akun')
+  await b.go('daftar')
+  await b.title('Buat akun')
+  await b.go('deposit')
+  await b.title('Belum tersedia')
   await b.shot('belum-tersedia')
 })
 
@@ -359,7 +372,8 @@ test('aplikasi premium: pilih paket, bayar, lalu data akun muncul di invoice',as
   await c.page.getByLabel('Email penerima').fill('penerima@contoh.test')
   await c.press('Konfirmasi Pesanan')
   await c.press('Bayar Rp6.500')
-  await c.title('Canva sedang tidak tersedia')
+  await c.page.getByText('Stok habis / tidak tersedia').first().waitFor()
+  assert.equal(await c.page.locator('.option:enabled').count(),0)
   assert.equal(gateway.bills.size,1)
   await query(`UPDATE products SET buyer_product_status=FALSE WHERE supplier='premiumkita'`)
 })
@@ -427,7 +441,7 @@ test('dashboard admin: masuk, atur kontak, margin dan produk, lalu toko ikut ber
   await b.see('Rp3.000')
   const c=await buyer(HP)
   await c.go('bantuan')
-  assert.equal(await c.page.getByRole('link',{name:'WhatsApp 0812-3456-7890'}).getAttribute('href'),'https://wa.me/6281234567890')
+  assert.equal(await c.page.getByRole('main').getByRole('link',{name:'WhatsApp 0812-3456-7890'}).getAttribute('href'),'https://wa.me/6281234567890')
 
   await b.go('admin')
   await b.title('Dashboard Admin')
@@ -461,6 +475,7 @@ test('mode admin-only: dashboard dapat dibuka, tetapi pesanan dan webhook ditola
 })
 
 test('dashboard admin: pesanan gagal ditangani, lalu invoice pembeli dan riwayat ikut berubah',async()=>{
+  mockSupplierOrders()
   const b=await buyer(HP)
   await pickPulsa(b)
   await b.press('Bayar Rp21.000')
@@ -478,7 +493,7 @@ test('dashboard admin: pesanan gagal ditangani, lalu invoice pembeli dan riwayat
   await a.title('Pesanan bermasalah (1)')
   const issue=a.page.getByRole('article',{name:ref+' Kembalikan dana'})
   await issue.getByText('Nomor Tujuan Salah').waitFor()
-  await issue.getByText('Dibayar dengan uang uji').waitFor()
+  assert.equal(await issue.getByText('Dibayar dengan uang uji').count(),0)
   await issue.getByText((await bills(ref))[0].invoice_id).waitFor()
   await issue.getByText('Pembeli belum mengisi rekening').waitFor()
 
@@ -580,7 +595,8 @@ test('dashboard admin: mencari pesanan, menyetujui pengembalian sebagian, dan pe
   await b.page.reload()
   await b.title('Berhasil')
   await b.see('untuk menerima Rp10.000')
-  await b.see('TOKEN-RAHASIA')
+  await b.see('MODE-UJI')
+  assert.equal(supplier.sent.length,0)
 })
 
 test('e-book: tampil setelah diizinkan admin, lalu isi pesanan muncul di invoice',async()=>{
@@ -681,4 +697,81 @@ test('footer toko: kontak admin tampil setelah disimpan dan hilang setelah dikos
   await footer.locator('.profile-links').waitFor({state:'detached'})
   assert.equal(await footer.locator('[href^="mailto:"]').count(),0)
   assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0)
+})
+
+test('tim password: aktivasi owner, daftar pengguna, undangan staf dan log di ponsel',async()=>{
+  const {hashAccountPassword}=await import('../../src/services/accountService.js')
+  await query("UPDATE users SET password_hash=$1 WHERE email='demo@ppob.local'",[await hashAccountPassword('TestStaf123!')])
+  const b=await buyer(HP)
+  const page=b.page
+  await b.go('admin')
+  await b.title('Aktifkan Owner')
+  await page.getByLabel('Token aktivasi Owner').fill(env.adminApiToken)
+  await page.getByLabel('Email tim').fill('qa-owner@example.test')
+  await page.getByLabel('Kata sandi',{exact:true}).fill('TestOwner123!')
+  await b.press('Aktifkan Owner')
+  await b.press('Pengguna & akses')
+  await b.title('Manajemen Pengguna & Hak Akses')
+  await b.see('Demo Member')
+  const header=await page.locator('.team-head').boundingBox()
+  const metrics=await page.locator('.team-stats').boundingBox()
+  assert.ok(header.y+header.height<=metrics.y)
+  await b.shot('team-mobile')
+  await page.setViewportSize(DESKTOP)
+  await b.shot('team-desktop')
+  await b.press('Kelola')
+  await page.getByLabel('Peran akun').selectOption('mod')
+  page.once('dialog',d=>d.accept())
+  await b.press('Simpan peran')
+  await b.see('Sampaikan kode sekali pakai')
+  const invitation=await page.locator('.team-action code').textContent()
+  const cs=await buyer(HP)
+  await cs.go('admin')
+  await cs.press('Aktivasi staf')
+  await cs.page.getByLabel('Email tim').fill('demo@ppob.local')
+  await cs.page.getByLabel('Kata sandi',{exact:true}).fill('TestStaf123!')
+  await cs.page.getByLabel('Kode undangan Owner').fill(invitation)
+  await cs.page.getByRole('button',{name:'Aktivasi staf',exact:true}).last().click()
+  await cs.see('Cari invoice lengkap dengan tujuan disamarkan')
+  assert.equal(await cs.page.getByText('Pengguna & akses').count(),0)
+  await cs.shot('team-cs')
+  await b.press('Aktivitas')
+  await b.see('Aktivasi Owner')
+  await b.press('Keluar')
+  await b.title('Akses tim')
+})
+
+test('243 kartu Early Access punya aset, kategori tujuan dan tautan lama',async()=>{
+  const groups=JSON.parse(readFileSync(path('catalog-brands.json'),'utf8'))
+  const items=Object.entries(groups).flatMap(([category,names])=>names.split(' ').map(name=>[category,name]))
+  assert.equal(items.length,243)
+  const {catalogGroup}=await import('../../src/utils/catalog.js')
+  const expected=new Set()
+  for(const [i,[category,slug]] of items.entries()){
+    const brand=slug.replaceAll('-',' ')
+    expected.add(catalogGroup({category,brand})+'-'+slug)
+    await query(`INSERT INTO products(buyer_sku_code,product_name,brand,category,product_type,supplier,base_price,markup_price)
+      VALUES($1,$2,$2,$3,'prepaid','vipayment',10000,1000)`,['logo'+i,brand,category])
+  }
+  const b=await buyer(DESKTOP)
+  await b.go('beranda')
+  await b.page.locator('a[href="#beli/premium-gemini"]').waitFor()
+  await b.page.locator('a[href="#beli/international-vietnam-topup"]').waitFor()
+  const cards=await b.page.locator('main .product').evaluateAll(async links=>Promise.all(links.map(async link=>{
+    const image=link.querySelector('img')
+    if(image){image.loading='eager';try{await image.decode()}catch{return [link.hash.slice(6),0]}}
+    return [link.hash.slice(6),image?.naturalWidth??0]
+  })))
+  const found=new Map(cards)
+  const missing=[...expected].filter(slug=>!found.get(slug))
+  assert.deepEqual(missing,[])
+  console.log('Katalog',items.length,'asal,',expected.size,'setelah penggabungan, tanpa gambar',missing.length)
+  for(const key of ['premium-perplexity-ai','premium-telegram-premium','voucher-apple-gift-card','tv-orange-tv','emoney-bri-brizzi','pulsa-telkomsel','social-likee','game-arena-of-valor','game-point-blank-id'])assert.ok(found.get(key),key)
+  assert.equal(catalogGroup({category:'Aplikasi Premium',brand:'Mobile Legends B'}),'game')
+  await b.page.locator('main .product[href="#beli/premium-gemini"]').scrollIntoViewIfNeeded()
+  await b.shot('logos-apps')
+  await b.go('beli/game-gemini')
+  await b.page.locator('h2').filter({hasText:'Google Gemini'}).first().waitFor()
+  await b.page.getByLabel('Email penerima').waitFor()
+  assert.equal(await b.page.getByLabel('ID Player').count(),0)
 })

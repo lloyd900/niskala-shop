@@ -13,6 +13,10 @@ import { approveRefund, resetRefundTarget } from '../services/refundService.js';
 import { closeAdminSession, hasAdminSession, isAdminReady, openAdminSession, tryAdminToken } from '../utils/adminSession.js';
 import { PublicError, readBody } from '../utils/input.js';
 
+import { audit, endTeam, legacyAllowed, teamActor } from '../utils/teamSession.js';
+import { limitVisits } from '../utils/visitor.js';
+import { staffAccess } from '../services/staffAccess.js';
+
 export const adminRoute = new Hono();
 
 adminRoute.use('*', async (c, next) => {
@@ -20,31 +24,42 @@ adminRoute.use('*', async (c, next) => {
   if (!isAdminReady()) {
     return c.json({ ok: false, error: 'Login admin belum dibuka. Ganti ADMIN_API_TOKEN di .env dengan token acak, lalu jalankan ulang server.' }, 503);
   }
-  if (!c.req.path.endsWith('/login') && !hasAdminSession(c)) {
+  if (c.req.path !== '/api/admin/login' && !await hasAdminSession(c) && !await staffAccess(c)) {
     return c.json({ ok: false, error: 'Silakan masuk sebagai admin' }, 401);
   }
-  return next();
+  const actor = c.get('actor');
+  if (actor && c.req.method !== 'GET' && c.req.path !== '/api/admin/login') {
+    await audit(actor,'Mulai '+c.req.method+' '+c.req.path);
+  }
+  await next();
+  if (actor && c.req.path !== '/api/admin/login' && (c.req.method !== 'GET' || c.req.path.endsWith('/orders'))) {
+    const label = c.req.path.endsWith('/sync') ? 'Sinkron' : c.req.method;
+    await audit(actor,label+' '+c.req.path+' HTTP '+c.res.status).catch(()=>{});
+  }
 });
 
 adminRoute.onError((error, c) => {
   if (error instanceof PublicError) return c.json({ ok: false, error: error.message }, error.status);
   console.error('Admin:', error.message);
-  return c.json({ ok: false, error: `Gagal: ${error.message}` }, 500);
+  return c.json({ ok: false, error: 'Terjadi gangguan pada layanan admin' }, 500);
 });
 
-adminRoute.post('/login', async (c) => {
+adminRoute.post('/login', limitVisits(20,15), async (c) => {
+  if (!await legacyAllowed()) throw new PublicError('Gunakan login tim dengan password',403);
   const { token } = await readBody(c);
   const access = tryAdminToken(c, token);
   if (!access.ok) {
     await new Promise((done) => { setTimeout(done, 500); });
     return c.json({ ok: false, error: access.error }, access.status);
   }
-  openAdminSession(c);
+  await openAdminSession(c);
   return c.json({ ok: true, data: {} });
 });
 
-adminRoute.post('/logout', (c) => {
-  closeAdminSession(c);
+adminRoute.post('/logout', async (c) => {
+  const actor = await teamActor(c);
+  if (actor) await endTeam(c,actor);
+  else await closeAdminSession(c);
   return c.json({ ok: true, data: {} });
 });
 
@@ -103,9 +118,19 @@ adminRoute.post('/issues', async (c) => {
 });
 
 /** Mencari pesanan dari nomor invoice, tujuan, atau ID pembayaran yang dikirim pembeli. */
-adminRoute.get('/orders', async (c) => c.json({ ok: true, data: await listOrders(c.req.query()) }));
+adminRoute.get('/orders', async c => {
+  const mod = c.get('actor')?.role === 'mod';
+  const query = c.req.query();
+  const data = await listOrders(query,mod);
+  if (mod) for (const order of data.items) {
+    order.customer_no = '***' + order.customer_no.slice(-3);
+    order.payment_ref = null;
+  }
+  return c.json({ok:true,data});
+});
 
 adminRoute.post('/refunds', async (c) => {
+  if (c.get('actor')) throw new PublicError('Ajukan melalui menu Refund untuk diperiksa anggota lain.',403);
   await approveRefund(await readBody(c));
   return c.json({ ok: true, data: {} });
 });

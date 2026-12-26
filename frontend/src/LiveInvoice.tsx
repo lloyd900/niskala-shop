@@ -103,7 +103,9 @@ export function Copyable({text}:{text:string}){
   }
   return <><button type="button" onClick={copy} className="copy">{text} <Copy size={15}/></button><small role="status">{note}</small></>
 }
-const isPremium=(tx:Tx)=>tx.category==='Aplikasi Premium'
+const isPremium=(tx:Tx)=>tx.brand&&tx.category
+  ?productId({brand:tx.brand,category:tx.category,product_type:tx.product_type}).startsWith('premium-')
+  :tx.category==='Aplikasi Premium'
 const isEbook=(tx:Tx)=>tx.category==='E-Book'
 /** PremiumKita mengirim data akun sebagai "Email: a | Password: b | Profile: c", kadang diikuti aturan pakai. */
 function Account({tx}:{tx:Tx}){
@@ -174,7 +176,7 @@ export function LiveInvoice({id}:{id:string}){
     <p>{wib(tx.created_at)}</p>
     <div className="between row"><span>Invoice</span><div className="text-right"><Copyable text={tx.ref_id}/></div></div>
     <Row name="Produk">{tx.product_name||tx.buyer_sku_code}</Row>
-    <Row name={isPremium(tx)||isEbook(tx)?'Email penerima':'Tujuan'}>{tx.customer_no}</Row>
+    <Row name={(isPremium(tx)||isEbook(tx))&&tx.customer_no.includes('@')?'Email penerima':'Tujuan'}>{tx.customer_no}</Row>
     {tx.customer_name&&<Row name="Nama pelanggan">{maskName(tx.customer_name)}</Row>}
     <Row name="Pembayaran">{tx.payment_method==='wallet'?'Saldo':'QRIS'}</Row>
     <Row name="Total">{total}</Row>

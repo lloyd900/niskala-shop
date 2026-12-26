@@ -26,8 +26,8 @@ accountRoute.post('/register', limitVisits(20, 15), async (c) =>
 accountRoute.post('/login', limitVisits(30, 15), async (c) =>
   c.json({ ok: true, data: await loginAccount(c, await readBody(c)) }));
 
-accountRoute.post('/logout', (c) => {
-  closeAccountSession(c);
+accountRoute.post('/logout', async (c) => {
+  await closeAccountSession(c);
   return c.json({ ok: true, data: {} });
 });
 

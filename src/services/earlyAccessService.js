@@ -17,7 +17,7 @@ function digest(value) {
 }
 
 export async function requireTester(c, next) {
-  if (!env.earlyAccess || hasAdminSession(c)) return next();
+  if (!env.earlyAccess || await hasAdminSession(c)) return next();
   if (canAccessEarlyAccess(await currentAccount(c))) return next();
   return c.json({ ok: false, error: 'Masuk dengan akun Early Access untuk melanjutkan' }, 401);
 }
@@ -55,6 +55,8 @@ export async function registerTester(c, { invite, email, password }) {
       );
       let user = existing.rows[0];
       if (user) {
+        if ((await client.query('SELECT 1 FROM team_members WHERE user_id=$1',[user.id])).rows.length) throw new PublicError('Izin pengujian staf dikelola Owner.',403);
+        if (!user.password_hash && user.role !== 'user') throw new PublicError('Hubungi pemilik toko untuk mengaktifkan akun ini', 403);
         if (user.password_hash && !await accountPasswordMatches(password, user.password_hash)) {
           throw new PublicError('Email sudah memiliki akun. Masuk ke akun tersebut untuk melanjutkan', 409);
         }
@@ -137,12 +139,12 @@ export async function createEarlyAccessInvite(label) {
 
 export async function removeEarlyAccessAccount(id) {
   const { rows } = await pool.query(
-    `UPDATE users SET early_access = FALSE
-     WHERE id = $1 AND early_access AND role NOT IN ('admin', 'mod', 'owner', 'developer')
+    `UPDATE users SET early_access = FALSE, session_version = session_version + 1
+     WHERE id = $1 AND early_access
      RETURNING id`,
     [id]
   );
-  if (!rows.length) throw new PublicError('Akun Early Access tidak ditemukan atau aksesnya berasal dari role');
+  if (!rows.length) throw new PublicError('Akun Early Access tidak ditemukan');
   return rows[0];
 }
 

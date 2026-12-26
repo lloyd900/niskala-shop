@@ -1,3 +1,4 @@
+import { limitVisits } from '../utils/visitor.js';
 import { Hono } from 'hono';
 import { readBody, PublicError } from '../utils/input.js';
 import {
@@ -18,15 +19,15 @@ earlyAccessRoute.get('/me', async (c) => {
   if (!account) return c.json({ ok: false, error: 'Silakan masuk ke Early Access' }, 401);
   return c.json({ ok: true, data: account });
 });
-earlyAccessRoute.post('/register', async (c) => {
+earlyAccessRoute.post('/register', limitVisits(20, 15), async (c) => {
   const account = await registerTester(c, await readBody(c));
   return c.json({ ok: true, data: account }, 201);
 });
-earlyAccessRoute.post('/login', async (c) => {
+earlyAccessRoute.post('/login', limitVisits(30, 15), async (c) => {
   const account = await loginTester(c, await readBody(c));
   return c.json({ ok: true, data: account });
 });
-earlyAccessRoute.post('/logout', (c) => {
-  closeSession(c);
+earlyAccessRoute.post('/logout', async (c) => {
+  await closeSession(c);
   return c.json({ ok: true, data: {} });
 });

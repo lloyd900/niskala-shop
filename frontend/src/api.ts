@@ -38,7 +38,7 @@ let skew=0
 /** Jam server, supaya hitung mundur tetap benar walau jam perangkat salah. */
 export const serverNow=()=>Date.now()+skew
 
-async function call<T>(path:string,body?:object,raw=false,method?:string):Promise<T>{
+export async function call<T>(path:string,body?:object,raw=false,method?:string):Promise<T>{
   let res:Response
   let json:{ok?:boolean,data:T,error?:string}|null
   try{
@@ -133,7 +133,7 @@ export const admin={
 
 export type EarlyAccessUser={
   id:number|null,name:string,email:string|null,phone:string|null,
-  role:'user'|'reseller'|'admin'|'mod'|'owner'|'developer',
+  role:'user'|'reseller'|'admin'|'mod'|'owner'|'developer'|'finance',
   early_access:boolean,admin_session?:boolean
 }
 export type AccountTransaction={

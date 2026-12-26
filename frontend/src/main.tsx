@@ -69,7 +69,7 @@ function Deposit({balance,create}:{balance:number,create:Create}){
 
 function Operations(){
   const [stage,next]=useState(0)
-  const stages=['Periksa transaksi','Ajukan refund','Setujui dengan MFA','Verifikasi bukti transfer','Selesai']
+  const stages=['Periksa transaksi','Ajukan refund','Setujui dengan password','Verifikasi bukti transfer','Selesai']
   const actors=['Operasional','Keuangan · Dini','Penyetuju · Raka','Keuangan · Dini','Operasional']
   return <div className="narrow box">
     <h2>Antrean operasional</h2>

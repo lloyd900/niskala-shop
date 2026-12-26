@@ -99,8 +99,8 @@ export async function updateProduct({ sku, markup_price: markup, shop_active: ac
 }
 
 /** Tanpa kata kunci, yang tampil hanya pesanan yang sudah dibayar. Isi pesanan (sn) sengaja tidak ikut. */
-export async function listOrders({ search = '', offset = 0 }) {
-  const filter = `CASE WHEN $1 = '' THEN t.paid_at IS NOT NULL
+export async function listOrders({ search = '', offset = 0 }, exact = false) {
+  const filter = exact ? 'LOWER(t.ref_id) = LOWER($1)' : `CASE WHEN $1 = '' THEN t.paid_at IS NOT NULL
     ELSE STRPOS(LOWER(t.ref_id), LOWER($1)) > 0 OR STRPOS(LOWER(t.customer_no), LOWER($1)) > 0 OR t.payment_ref = $1 END`;
   const text = search.trim();
   const total = await pool.query(`SELECT COUNT(*)::int AS total FROM transactions t WHERE ${filter}`, [text]);

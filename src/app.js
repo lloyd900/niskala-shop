@@ -1,4 +1,6 @@
 // Seluruh rute toko beserta perlindungan yang berlaku untuk semuanya. Dijalankan oleh server.js dan dipakai langsung oleh tes.
+import { teamRoute } from './routes/team.js';
+import { audit } from './utils/teamSession.js';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
@@ -13,6 +15,10 @@ import { shopRoute } from './routes/shop.js';
 import { webhooksRoute } from './routes/webhooks.js';
 import { PublicError } from './utils/input.js';
 import { requireTester } from './services/earlyAccessService.js';
+
+import { validateProduction } from './config/production.js';
+
+validateProduction();
 
 const SELF = "'self'";
 const INLINE = "'unsafe-inline'";
@@ -30,6 +36,11 @@ app.use(secureHeaders({
   xFrameOptions: 'DENY',
   strictTransportSecurity: env.appBaseUrl.startsWith('https://') && 'max-age=31536000',
 }));
+
+app.use('/api/*', async (c, next) => {
+  c.header('Cache-Control', 'no-store');
+  await next();
+});
 
 app.use('/api/*', bodyLimit({ maxSize: 100 * 1024, onError: (c) => refuse(c, 'Permintaan terlalu besar', 413) }));
 
@@ -59,8 +70,9 @@ app.use('/api/webhooks/*', async (c, next) => {
   return next();
 });
 
-app.onError((error, c) => {
+app.onError(async (error, c) => {
   if (error instanceof PublicError) return refuse(c, error.message, error.status);
+  await audit(c.get('actor'),'HTTP 500 '+c.req.routePath).catch(()=>{});
   console.error(`${c.req.method} ${c.req.routePath}:`, error.message);
   return refuse(c, 'Terjadi gangguan. Coba lagi sebentar', 500);
 });
@@ -82,6 +94,7 @@ app.route('/api/account', accountRoute);
 app.route('/api/orders', ordersRoute);
 app.route('/api/webhooks', webhooksRoute);
 app.route('/api/shop', shopRoute);
+app.route('/api/team', teamRoute);
 app.route('/api/admin', adminRoute);
 app.route('/api/early-access', earlyAccessRoute);
 app.all('/api/*', (c) => refuse(c, 'Alamat tidak dikenal', 404));

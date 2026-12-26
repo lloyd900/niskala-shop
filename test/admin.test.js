@@ -130,6 +130,23 @@ test('sinkron VIPayment dari dashboard dan tampilkan produk yang tidak tersedia 
   assert.equal(refused.status, 400);
 });
 
+test('sinkron VIPayment menyimpan seluruh produk saat katalog melewati batas batch', async () => {
+  const as = await login();
+  supplier.catalog.prepaid = Array.from({ length: 251 }, (_, index) => ({
+    code: `sync-${index}`,
+    name: `Produk ${index}`,
+    category: 'Umum',
+    brand: 'Uji',
+    price: { basic: 1000 + index },
+  }));
+
+  const result = await as('/vipayment/sync', {});
+  assert.equal(result.status, 200);
+  assert.equal(result.data.synced, 251);
+  const count = await query(`SELECT COUNT(*)::int AS count FROM products WHERE supplier = 'vipayment' AND buyer_sku_code LIKE 'sync-%'`);
+  assert.equal(count.rows[0].count, 251);
+});
+
 test('katalog pembeli bisa dimuat bertahap tanpa kehilangan produk sesudah batas halaman', async () => {
   await query(`INSERT INTO products (buyer_sku_code, product_name, category, brand, product_type, base_price, markup_price, supplier)
     SELECT 'bulk-' || i, 'Produk ' || i, 'Bulk', 'Bulk', 'prepaid', 1000, 100, 'vipayment'

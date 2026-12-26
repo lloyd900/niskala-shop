@@ -10,3 +10,9 @@ Untuk uji Early Access pada environment Production:
 - Simpan `ADMIN_API_TOKEN`, `MELDAPAY_API_KEY`, dan `MELDAPAY_WEBHOOK_SECRET` sebagai environment variables bertipe Secret di Vercel. Jangan commit nilai rahasia atau berkas `.env`.
 
 Setelah mengubah environment variables, buat deployment baru agar nilainya diterapkan.
+
+### Menampilkan katalog pemasok
+
+- Isi `VIPAYMENT_API_ID`, `VIPAYMENT_API_KEY`, `PREMIUMKITA_ID_USER`, dan `PREMIUMKITA_KEY_USER` sebagai Secret di Vercel. `.env` lokal tidak otomatis dikirim ke Vercel.
+- Masuk ke dashboard admin pada `/#admin`, lalu gunakan **Sinkronkan VIPayment** dan **Perbarui stok** untuk memuat katalog. Pada Vercel, sinkronisasi PremiumKita dilakukan manual dari dashboard.
+- Semua produk tersinkron yang diaktifkan untuk toko tampil bagi tester, termasuk yang sedang tidak tersedia; pilihan pembeliannya dinonaktifkan. Produk yang disembunyikan admin tetap tersembunyi.
